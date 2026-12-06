@@ -1,0 +1,61 @@
+import React, { useEffect, useState } from "react";
+import { Navigate, Link, useNavigate } from "react-router-dom";
+import { getSession, apiBase } from "../auth.js";
+import { useAuth } from "../context/AuthContext.jsx";
+
+export default function Settings() {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    const current = getSession();
+    fetch(`${apiBase}/api/auth/discord/status`, { headers: { Authorization: `Bearer ${current.token}` } })
+      .then((response) => response.json()).then((result) => setLinked(Boolean(result.connected))).catch(() => {});
+  }, [session]);
+
+  if (!session) return <Navigate to="/login?next=/settings" replace />;
+
+  async function connect() {
+    setBusy(true); setMessage("");
+    try {
+      const current = getSession();
+      const response = await fetch(`${apiBase}/api/auth/discord/start`, { headers: { Authorization: `Bearer ${current.token}`, Accept: "application/json" } });
+      const result = await response.json();
+      if (result.url) window.location.assign(result.url); else setMessage(result.error || "Discord linking is unavailable.");
+    } catch { setMessage("Discord linking is unavailable right now."); }
+    finally { setBusy(false); }
+  }
+
+  async function disconnect() {
+    setBusy(true); setMessage("");
+    const current = getSession();
+    const response = await fetch(`${apiBase}/api/auth/discord`, { method: "DELETE", headers: { Authorization: `Bearer ${current.token}` } });
+    const result = await response.json();
+    if (result.ok) setLinked(false);
+    setMessage(result.ok ? "Discord disconnected." : (result.error || "Unable to disconnect Discord."));
+    setBusy(false);
+  }
+
+  return (
+    <section className="page-pad-top">
+      <div className="container" style={{ maxWidth: 680 }}>
+        <div className="section-tag">// Account Settings</div>
+        <h2>Account settings</h2>
+        <div style={{ marginTop: 24, padding: 22, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, background: "rgba(255,255,255,0.03)" }}>
+          <h3 style={{ marginTop: 0 }}>Discord support chat</h3>
+          <p style={{ color: "#8899aa", lineHeight: 1.55 }}>Connect Discord to let us open your private project support channel.</p>
+          <p style={{ color: "#8899aa", fontSize: 12 }}>We only use this to open your private support chat. We can't see your messages or DMs.</p>
+          {message && <p style={{ color: message.includes("disconnected") ? "#4ade80" : "#ff6b6b", fontSize: 13 }}>{message}</p>}
+          <button className="btn btn-outline" disabled={busy} onClick={linked ? disconnect : connect}>
+            {busy ? "Working…" : linked ? "Disconnect Discord" : "Connect Discord"}
+          </button>
+        </div>
+        <div style={{ marginTop: 20 }}><Link className="back-link" to="/portal" onClick={() => navigate("/portal")}>← Back to portal</Link></div>
+      </div>
+    </section>
+  );
+}

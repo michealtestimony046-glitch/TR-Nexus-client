@@ -1469,11 +1469,6 @@
     "@types/babel__core" "^7.20.5"
     react-refresh "^0.17.0"
 
-"@whop/checkout@0.7.0":
-  version "0.7.0"
-  resolved "https://registry.yarnpkg.com/@whop/checkout/-/checkout-0.7.0.tgz#f5cce92aa68b9a414dda68dca2bbd5bc5ab2170c"
-  integrity sha512-Q7Sr1SuiTPsbUbeTLtYIOO045td9/0Z+JQWyFUC0+yjlQY51CiOudmKOcN5Fq2AzOdXOajsVITsdQFHoL43Pkg==
-
 "@whop/sdk@2.4.0":
   version "2.4.0"
   resolved "https://registry.yarnpkg.com/@whop/sdk/-/sdk-2.4.0.tgz#71ea08dfd36552a266c2ff8468c2885d10c9339d"

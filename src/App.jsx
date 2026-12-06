@@ -11,6 +11,7 @@ import AuthCallback from "./pages/AuthCallback.jsx";
 import Portal from "./pages/Portal.jsx";
 import Checkout from "./pages/Checkout.jsx";
 import Admin from "./pages/Admin.jsx";
+import Settings from "./pages/Settings.jsx";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/services" element={<Services />} />
             <Route path="/intake" element={<Intake />} />
             <Route path="/portal" element={<Portal />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="/checkout/:projectId" element={<Checkout />} />
             <Route path="/login" element={<Auth />} />
             <Route path="/auth/callback" element={<AuthCallback />} />

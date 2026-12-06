@@ -66,9 +66,18 @@ async function createDiscordTicket(projectId) {
   return res.json();
 }
 
-function connectDiscord() {
+async function startDiscordConnect() {
   const s = getSession();
-  if (s?.token) window.location.href = `${apiBase}/api/auth/discord?token=${encodeURIComponent(s.token)}`;
+  if (!s?.token) return { ok: false, error: "Your session has expired." };
+  const res = await fetch(`${apiBase}/api/auth/discord/start`, { headers: { Authorization: `Bearer ${s.token}`, Accept: "application/json" } });
+  return res.json();
+}
+
+async function disconnectDiscord() {
+  const s = getSession();
+  if (!s?.token) return { ok: false };
+  const res = await fetch(`${apiBase}/api/auth/discord`, { method: "DELETE", headers: { Authorization: `Bearer ${s.token}` } });
+  return res.json();
 }
 
 const DELIVERY = {
@@ -459,6 +468,8 @@ export default function Portal() {
   const [messages,          setMessages         ] = useState([]);
   const [unreadCount,       setUnreadCount      ] = useState(0);
   const [ticketState,       setTicketState      ] = useState({});
+  const [discordConnected,   setDiscordConnected  ] = useState(Boolean(session?.discordUserId));
+  const [discordNotice,      setDiscordNotice     ] = useState("");
 
   // Guard so the auto-open-from-intake effect only ever fires ONCE per visit,
   // even though `projects` gets a new array reference every 10s from polling.
@@ -556,6 +567,13 @@ if (!session) {
 
   const active = projects[selected] || null;
 
+  useEffect(() => {
+    const status = new URLSearchParams(location.search).get("discord");
+    if (status === "connected") { setDiscordConnected(true); setDiscordNotice("Discord connected."); }
+    if (status === "failed") setDiscordNotice("Discord could not be connected. Please try again.");
+    if (status) navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, navigate]);
+
   // ── Handlers ─────────────────────────────────────────────────────────────
   async function handleCancel() {
     if (!cancelTarget) return;
@@ -576,6 +594,21 @@ if (!session) {
       p.id === active.id ? { ...p, status: "completed" } : p
     ));
     setAccepting(false);
+  }
+
+  async function handleDiscordConnect() {
+    setDiscordNotice("");
+    try {
+      const result = await startDiscordConnect();
+      if (result?.url) window.location.assign(result.url);
+      else setDiscordNotice(result?.error || "Discord linking is unavailable.");
+    } catch { setDiscordNotice("Discord linking is unavailable right now."); }
+  }
+
+  async function handleDiscordDisconnect() {
+    const result = await disconnectDiscord();
+    if (result?.ok) { setDiscordConnected(false); setDiscordNotice("Discord disconnected."); }
+    else setDiscordNotice(result?.error || "Unable to disconnect Discord.");
   }
 
   async function handleDiscordTicket(project) {
@@ -612,7 +645,10 @@ if (!session) {
           <div className="portal-header-right">
             <span className="portal-status-pill"><span className="pulse-dot" />OPERATIONAL</span>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-              <button className="btn btn-ghost btn-sm" onClick={connectDiscord}>Connect Discord</button>
+              <Link className="back-link" style={{ fontSize: 11 }} to="/settings">Account settings</Link>
+              <button className="btn btn-ghost btn-sm" onClick={discordConnected ? handleDiscordDisconnect : handleDiscordConnect}>
+                {discordConnected ? "Disconnect Discord" : "Connect Discord"}
+              </button>
               <span style={{ color: "#8899aa", fontSize: 10, maxWidth: 240, textAlign: "right" }}>We only use this to open your private support chat. We can't see your messages or DMs.</span>
             </div>
             <button className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate("/login"); }}>
@@ -620,6 +656,8 @@ if (!session) {
             </button>
           </div>
         </div>
+
+        {discordNotice && <div style={{ marginBottom: 16, color: discordNotice.includes("connected") || discordNotice.includes("disconnected") ? "#4ade80" : "#ff6b6b", fontSize: 13, textAlign: "center" }}>{discordNotice}</div>}
 
         {loading ? (
           <div className="portal-loading">

@@ -4,7 +4,7 @@ import {
   findAccount, createAccount, hashPassword, updatePasswordHash,
   createSession, createVerifyPending, createResetPending, consumePending,
   checkRateLimit,
-  updateDiscordUserId, validateSession,
+  updateDiscordIdentity, clearDiscordIdentity, validateSession,
 } from "../store.js";
 import { sendVerificationEmail, sendResetEmail } from "../email.js";
 import passportInstance from "../passport.js";
@@ -248,40 +248,94 @@ router.get(
 
 
 // ── Discord OAuth2 linking (identify scope only) ─────────────────────────────
-router.get("/discord", async (req, res) => {
+function setDiscordStateCookie(res, state) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `discord_oauth_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth/discord; HttpOnly; SameSite=Lax${secure}`);
+}
+
+function readCookie(req, name) {
+  const cookies = String(req.headers.cookie || "").split(";").map((part) => part.trim());
+  const item = cookies.find((part) => part.startsWith(`${name}=`));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+}
+
+function clearDiscordStateCookie(res) {
+  res.setHeader("Set-Cookie", "discord_oauth_state=; Max-Age=0; Path=/api/auth/discord; HttpOnly; SameSite=Lax");
+}
+
+router.get("/discord/start", async (req, res) => {
   const user = await validateSession(bearer(req));
-  if (!user) return res.redirect(`${FRONTEND_URL}/portal?discord=auth_required`);
+  if (!user) {
+    if (String(req.headers.accept || "").includes("application/json")) return res.status(401).json({ ok: false, error: "Unauthorized." });
+    return res.redirect(`${FRONTEND_URL}/login?next=${encodeURIComponent("/portal")}`);
+  }
   const clientId = process.env.DISCORD_CLIENT_ID;
   const redirectUri = process.env.DISCORD_REDIRECT_URI;
-  if (!clientId || !redirectUri) return res.redirect(`${FRONTEND_URL}/portal?discord=not_configured`);
-  req.session.discordOAuthEmail = user.email;
-  const state = crypto.randomBytes(24).toString("hex");
+  if (!clientId || !redirectUri) {
+    if (String(req.headers.accept || "").includes("application/json")) return res.status(503).json({ ok: false, error: "Discord linking is not configured." });
+    return res.redirect(`${FRONTEND_URL}/portal?discord=failed`);
+  }
+  const state = crypto.randomBytes(32).toString("hex");
   req.session.discordOAuthState = state;
+  req.session.discordOAuthEmail = user.email;
+  setDiscordStateCookie(res, state);
   const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "identify", state });
-  return res.redirect(`https://discord.com/oauth2/authorize?${query}`);
+  const url = `https://discord.com/oauth2/authorize?${query}`;
+  if (String(req.headers.accept || "").includes("application/json")) return res.json({ ok: true, url });
+  return res.redirect(url);
 });
+
+// Backwards-compatible alias for older portal builds.
+router.get("/discord", (req, res) => res.redirect(`/api/auth/discord/start${req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : ""}`));
 
 router.get("/discord/callback", async (req, res) => {
   const state = String(req.query.state || "");
+  const cookieState = readCookie(req, "discord_oauth_state");
   const email = req.session.discordOAuthEmail;
-  if (!state || state !== req.session.discordOAuthState || !email) return res.redirect(`${FRONTEND_URL}/portal?discord=invalid_state`);
+  const redirect = (status) => `${FRONTEND_URL}/portal?discord=${status}`;
+  if (!state || !cookieState || state !== cookieState || state !== req.session.discordOAuthState || !email) {
+    clearDiscordStateCookie(res);
+    return res.redirect(redirect("failed"));
+  }
   try {
+    if (!req.query.code) throw new Error("Discord OAuth code missing");
     const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID || "", client_secret: process.env.DISCORD_CLIENT_SECRET || "", grant_type: "authorization_code", code: String(req.query.code || ""), redirect_uri: process.env.DISCORD_REDIRECT_URI || "" }),
+      body: new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID || "", client_secret: process.env.DISCORD_CLIENT_SECRET || "", grant_type: "authorization_code", code: String(req.query.code), redirect_uri: process.env.DISCORD_REDIRECT_URI || "" }),
     });
     if (!tokenResponse.ok) throw new Error(`Discord OAuth token exchange failed (${tokenResponse.status})`);
     const token = await tokenResponse.json();
     const userResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } });
     if (!userResponse.ok) throw new Error(`Discord identity request failed (${userResponse.status})`);
     const discordUser = await userResponse.json();
-    await updateDiscordUserId(email, discordUser.id);
-    delete req.session.discordOAuthEmail; delete req.session.discordOAuthState;
-    return res.redirect(`${FRONTEND_URL}/portal?discord=connected`);
+    await updateDiscordIdentity(email, discordUser.id, discordUser.username || discordUser.global_name || null);
+    delete req.session.discordOAuthEmail;
+    delete req.session.discordOAuthState;
+    clearDiscordStateCookie(res);
+    return res.redirect(redirect("connected"));
   } catch (error) {
     console.error("[discord/callback]", error?.message || error);
-    return res.redirect(`${FRONTEND_URL}/portal?discord=failed`);
+    clearDiscordStateCookie(res);
+    return res.redirect(redirect("failed"));
   }
+});
+
+router.delete("/discord", async (req, res) => {
+  const user = await validateSession(bearer(req));
+  if (!user) return res.status(401).json({ ok: false, error: "Unauthorized." });
+  try {
+    await clearDiscordIdentity(user.email);
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("[discord/disconnect]", error?.message || error);
+    return res.status(500).json({ ok: false, error: "Unable to disconnect Discord." });
+  }
+});
+
+router.get("/discord/status", async (req, res) => {
+  const user = await validateSession(bearer(req));
+  if (!user) return res.status(401).json({ ok: false, error: "Unauthorized." });
+  return res.json({ ok: true, connected: Boolean(user.discordUserId), username: user.discordUsername || null });
 });
 
 export default router;

@@ -163,7 +163,10 @@ router.post("/:id/whop-checkout", async (req, res) => {
       return whopCheckoutFailure(req, res, 502, "WHOP_API_INVALID_RESPONSE", "Unable to start Whop checkout.");
     }
     await saveWhopCheckoutReference(project.id, checkout.id);
-    return res.json({ ok: true, sessionId: checkout.id, environment: getWhopEnvironment() });
+    if (!checkout.purchase_url) {
+      return whopCheckoutFailure(req, res, 502, "WHOP_API_MISSING_PURCHASE_URL", "Whop did not return a hosted checkout URL.");
+    }
+    return res.json({ ok: true, sessionId: checkout.id, purchaseUrl: checkout.purchase_url, environment: getWhopEnvironment() });
   } catch (err) {
     return whopCheckoutFailure(req, res, 502, "WHOP_CHECKOUT_INTERNAL_ERROR", "Unable to start Whop checkout.", {
       message: safeWhopErrorMessage(err),

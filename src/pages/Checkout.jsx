@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getSession, apiBase } from "../auth.js";
-import { WhopCheckoutEmbed } from "@whop/checkout/react";
 
 // ── Glassmorphism tokens (matches ChatModal.jsx) ──────────────────────────────
 const glassPanel = {
@@ -214,8 +213,6 @@ export default function Checkout() {
   const [paymentStatus, setPaymentStatus] = useState("pending");
   const [project, setProject] = useState(null);
   const [whopAvailable, setWhopAvailable] = useState(false);
-  const [whopSessionId, setWhopSessionId] = useState(null);
-  const [whopEnvironment, setWhopEnvironment] = useState("production");
   const [whopCompleted, setWhopCompleted] = useState(false);
   const [pollStartedAt, setPollStartedAt] = useState(null);
   const [paymentTimedOut, setPaymentTimedOut] = useState(false);
@@ -225,6 +222,9 @@ export default function Checkout() {
       navigate("/login");
       return;
     }
+    const returnedStatus = new URLSearchParams(window.location.search).get("status");
+    if (returnedStatus === "succeeded") { setWhopCompleted(true); setStep("pending"); setPollStartedAt(Date.now()); }
+    if (returnedStatus === "failed" || returnedStatus === "canceled") setError("The Whop payment was not completed. You can try again.");
     fetchProjectInfo();
   }, [session, projectId]);
 
@@ -249,7 +249,6 @@ export default function Checkout() {
         });
         const statusData = await statusRes.json();
         setWhopAvailable(Boolean(statusData.ok && statusData.whopAvailable));
-        setWhopEnvironment(statusData.whopEnvironment === "sandbox" ? "sandbox" : "production");
       }
     } catch (err) {
       console.error("Failed to fetch project info:", err);
@@ -335,18 +334,16 @@ export default function Checkout() {
       return;
     }
 
-    if (typeof data.sessionId !== "string" || !data.sessionId) {
-      console.error("[checkout] WHOP_CHECKOUT_MISSING_SESSION_ID", { projectId });
-      setError("Unable to start Whop checkout. Please try again.");
+    if (typeof data.purchaseUrl !== "string" || !data.purchaseUrl) {
+      console.error("[checkout] WHOP_CHECKOUT_MISSING_PURCHASE_URL", { projectId });
+      setError("Unable to start hosted Whop checkout. Please try again.");
       setLoading(false);
       return;
     }
 
-    setWhopSessionId(data.sessionId);
-    setWhopEnvironment(data.environment === "sandbox" ? "sandbox" : whopEnvironment);
-    setPaymentMethod("whop");
-    setStep("payment");
-    setLoading(false);
+    // Whop's hosted purchase URL accepts promo codes and returns to the portal
+    // URL configured by the backend. The webhook remains the source of truth.
+    window.location.assign(data.purchaseUrl);
   }
 
   async function handleSubmitPayment() {
@@ -544,7 +541,7 @@ export default function Checkout() {
               >
                 <div style={{ fontSize: 26, marginBottom: 10 }}>💳</div>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>Card / Whop</div>
-                <div style={{ marginTop: 6, fontSize: 10, color: "#38bdf8" }}>Secure embedded checkout</div>
+                <div style={{ marginTop: 6, fontSize: 10, color: "#38bdf8" }}>Hosted secure checkout</div>
               </button>
             )}
             {Object.entries(PAYMENT_METHODS).map(([key, method]) => (
@@ -588,31 +585,18 @@ export default function Checkout() {
 
     if (paymentMethod === "whop") {
       return (
-        <PageShell>
-          <div style={{ maxWidth: 620, width: "100%" }}>
+        <PageShell center>
+          <GlassCard maxWidth={620}>
             <BackBtn onClick={() => setStep("method")} />
-            <GlassCard maxWidth={620}>
-              <h2 style={{ color: "#fff", marginBottom: 8, fontSize: 20, fontWeight: 800 }}>Pay securely with Whop</h2>
-              <p style={{ color: "#8899aa", marginBottom: 20, fontSize: 13 }}>The amount is set by the configured Whop plan for {project.service}.</p>
-              {whopSessionId && (
-                <WhopCheckoutEmbed
-                  sessionId={whopSessionId}
-                  environment={whopEnvironment}
-                  theme="dark"
-                  skipRedirect
-                  returnUrl={`${window.location.origin}/checkout/${encodeURIComponent(projectId)}`}
-                  onComplete={() => {
-                    setWhopCompleted(true);
-                    setPollStartedAt(Date.now());
-                    setPaymentTimedOut(false);
-                    setStep("pending");
-                  }}
-                  onPaymentError={(checkoutError) => setError(checkoutError?.message || "Whop checkout could not be completed.")}
-                />
-              )}
-              {error && <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 12 }}>{error}</div>}
-            </GlassCard>
-          </div>
+            <h2 style={{ color: "#fff", marginBottom: 8, fontSize: 20, fontWeight: 800 }}>Secure Whop checkout</h2>
+            <p style={{ color: "#8899aa", marginBottom: 20, fontSize: 13 }}>
+              Continue to Whop's hosted checkout. Promo codes can be entered there, and you will return here while payment confirmation is checked.
+            </p>
+            <button onClick={startWhopCheckout} disabled={loading} style={{ width: "100%", padding: "13px 0", borderRadius: 10, background: "linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)", color: "#04111a", fontWeight: 800, border: "none", cursor: loading ? "wait" : "pointer" }}>
+              {loading ? "Opening secure checkout…" : "Continue to secure payment"}
+            </button>
+            {error && <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 12 }}>{error}</div>}
+          </GlassCard>
         </PageShell>
       );
     }

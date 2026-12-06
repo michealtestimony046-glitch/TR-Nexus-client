@@ -18,6 +18,7 @@ export async function ensureDiscordSchema() {
       await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discord_user_id TEXT`;
       await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_channel_id TEXT`;
       await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_id TEXT`;
+      await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discord_username TEXT`;
     })().catch((error) => { discordSchemaPromise = null; throw error; });
   }
   return discordSchemaPromise;
@@ -116,7 +117,7 @@ export async function validateSession(token) {
 
   try {
     const rows = await db()`
-      SELECT a.name, a.email, a.discord_user_id
+      SELECT a.name, a.email, a.discord_user_id, a.discord_username
       FROM sessions s
       INNER JOIN accounts a ON LOWER(a.email) = LOWER(s.email)
       WHERE s.token = ${token}
@@ -124,7 +125,7 @@ export async function validateSession(token) {
       LIMIT 1
     `;
 
-    return rows[0] ? { name: rows[0].name, email: rows[0].email, discordUserId: rows[0].discord_user_id || null } : null;
+    return rows[0] ? { name: rows[0].name, email: rows[0].email, discordUserId: rows[0].discord_user_id || null, discordUsername: rows[0].discord_username || null } : null;
   } catch (err) {
     console.error("[store] validateSession:", err);
     return null;
@@ -363,13 +364,17 @@ export async function getProjectById(id) {
   }
 }
 
-export async function updateDiscordUserId(email, discordUserId) {
+export async function updateDiscordIdentity(email, discordUserId, discordUsername = null) {
   await ensureDiscordSchema();
   const rows = await db()`
-    UPDATE accounts SET discord_user_id = ${discordUserId || null}, updated_at = CURRENT_TIMESTAMP
+    UPDATE accounts SET discord_user_id = ${discordUserId || null}, discord_username = ${discordUsername || null}, updated_at = CURRENT_TIMESTAMP
     WHERE LOWER(email) = LOWER(${email}) RETURNING *
   `;
   return rows[0] || null;
+}
+
+export async function clearDiscordIdentity(email) {
+  return updateDiscordIdentity(email, null, null);
 }
 
 export async function saveProjectDiscordTicket(id, { ticketId, channelId } = {}) {
