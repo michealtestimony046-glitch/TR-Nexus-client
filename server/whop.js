@@ -10,6 +10,7 @@ export const WHOP_PLAN_IDS = parsePlanIds(process.env.WHOP_PLAN_IDS);
 
 const SERVICE_PLAN_KEYS = {
   "launch validation": "launch-validation",
+  "launch validation starter": "launch-validation",
   "launch-validation": "launch-validation",
   "launch intelligence": "qa-insights",
   "qa-insights": "qa-insights",
@@ -82,7 +83,8 @@ export function moneyValue(money, currency = null) {
 
 export function advertisedPrice(project) {
   const service = SERVICES.flatMap((category) => category.items || []).find(
-    (item) => item.id === project?.service || item.name === project?.service
+    (item) => item.id === project?.service || item.name === project?.service ||
+      (project?.service === "Launch Validation" && item.id === "launch-validation")
   );
   const match = String(service?.price || "").replace(/,/g, "").match(/\d+(?:\.\d+)?/);
   return match ? Number(match[0]) : null;

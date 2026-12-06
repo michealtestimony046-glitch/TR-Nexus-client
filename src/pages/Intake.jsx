@@ -144,7 +144,7 @@ function CalendlyModal({ onClose }) {
   );
 }
 
-function InitializedScreen({ projectId, onDiscord, onPortal }) {
+function InitializedScreen({ projectId, onDiscord, onPortal, discordState, onRetryDiscord }) {
   return (
     <div className="initialized-screen">
       <div className="init-icon">
@@ -170,11 +170,15 @@ function InitializedScreen({ projectId, onDiscord, onPortal }) {
           💬 Chat in Portal
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
         </button>
-        <button className="btn btn-outline" onClick={onDiscord}>
-          🔗 Go to Command Center
+        <button className="btn btn-outline" onClick={onDiscord} disabled={discordState?.loading}>
+          {discordState?.loading ? "Opening Discord…" : "Chat in Discord"}
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
         </button>
       </div>
+      {discordState?.status === "needs_join" && <p className="init-note" style={{ color: "#ffaa00" }}>
+        Join our server first: <a href={import.meta.env.VITE_DISCORD_INVITE_URL || DISCORD_URL} target="_blank" rel="noreferrer">Join Discord</a>. <button className="btn btn-ghost btn-sm" onClick={onRetryDiscord}>I've joined, continue</button>
+      </p>}
+      {discordState?.error && <p className="init-note" style={{ color: "#ff6b6b" }}>Discord is unavailable right now; you can still continue in your portal.</p>}
       <p className="init-note">
         You can access both chat and Discord anytime from your portal. Chat is available 24/7, or continue to Discord for real-time support.
       </p>
@@ -200,6 +204,7 @@ export default function Intake() {
   const [initialized, setInitialized] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [calendlyOpen, setCalendlyOpen] = useState(false);
+  const [discordState, setDiscordState] = useState({});
 
   if (!session) {
     return (
@@ -231,14 +236,28 @@ export default function Intake() {
     return (
       <section className="intake page-pad-top">
         <div className="container">
-          <InitializedScreen 
-            projectId={projectId} 
-            onDiscord={redirectToDiscord}
+          <InitializedScreen
+            projectId={projectId}
+            discordState={discordState}
+            onDiscord={openDiscordTicket}
+            onRetryDiscord={openDiscordTicket}
             onPortal={() => navigate("/portal", { state: { openChat: true, projectId: projectId } })}
           />
         </div>
       </section>
     );
+  }
+
+  async function openDiscordTicket() {
+    const s = getSession();
+    if (!s?.token) return;
+    setDiscordState({ loading: true });
+    try {
+      const response = await fetch(`${apiBase}/api/projects/${projectId}/ticket`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } });
+      const result = await response.json();
+      if (result.url) window.open(result.url, "_blank", "noopener");
+      setDiscordState({ ...result, loading: false });
+    } catch (error) { setDiscordState({ loading: false, error: error.message }); }
   }
 
   async function handleSubmit(e) {
@@ -260,7 +279,7 @@ export default function Intake() {
     const price = getPriceForService(presetService);
 
     const payload = {
-      service: presetService || "General Consult",
+      service: presetService || "Custom QA Solutions",
       price,
       name,
       email: session.email,
@@ -270,6 +289,7 @@ export default function Intake() {
       mainIssue,
       referralSource: referral,
       promoterCode: referral === "Promoter Code" ? code : null,
+      ticketId: params.get("ticket") || null,
       submittedAt: new Date().toISOString(),
     };
 
@@ -355,8 +375,13 @@ setSubmitError(
             <div className="form-head">
               <h3>Smart Intake</h3>
               <div className="modal-svc">
-                {presetService ? `// ${presetService}` : "// General Consult"}
+                {presetService ? `// ${presetService}` : "// Custom & Enterprise"}
               </div>
+              {!presetService && (
+                <p style={{ color: "#8899aa", fontSize: 12, margin: "6px 0 0" }}>
+                  Just have a question? Open a ticket in our Discord.
+                </p>
+              )}
             </div>
 
             {submitError && (

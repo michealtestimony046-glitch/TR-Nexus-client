@@ -5,7 +5,7 @@ export const SERVICES = [
     items: [
       {
         id: "launch-validation",
-        name: "Launch Validation",
+        name: "Launch Validation Starter",
         hook: "Validate your app with real users before release.",
         price: "$49",
         badge: "Starter",
@@ -42,7 +42,7 @@ export const SERVICES = [
           {
             heading: "What's included",
             bullets: [
-              "Everything in Launch Validation",
+              "Everything in Launch Validation Starter",
               "20 Real Testers",
               "Structured User Feedback",
               "QA Review",
@@ -130,28 +130,15 @@ export const SERVICES = [
           },
         ],
       },
-      {
-        id: "add-ons",
-        name: "Optional Add-Ons",
-        hook: "Extend any package with targeted upgrades.",
-        price: "From $25",
-        badge: "Add-On",
-        sections: [
-          {
-            heading: "Available add-ons",
-            bullets: [
-              "Additional 10 Testers — $25",
-              "Video Feedback Package — $39",
-              "Extended Testing Cycle (7 Days) — $29",
-              "Additional Retesting Round — $39",
-              "ASO Audit & Recommendations — $79",
-              "Performance Audit — Custom",
-              "Security Audit — Custom",
-              "Accessibility Audit — Custom",
-            ],
-          },
-        ],
-      },
     ],
   },
+];
+
+// Existing records are never rewritten, but only these labels may be used for
+// new project creation.
+export const NEW_PROJECT_SERVICES = [
+  "Launch Validation Starter",
+  "Launch Intelligence",
+  "Launch Assurance",
+  "Custom QA Solutions",
 ];

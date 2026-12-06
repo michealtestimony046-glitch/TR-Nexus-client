@@ -28,7 +28,7 @@ app.use(
         }
       : true,
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "x-admin-key"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-admin-key", "x-internal-secret"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   })
 );

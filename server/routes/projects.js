@@ -7,6 +7,7 @@ import {
   genProjectId,
   getAllProjects,
   getProjectById,
+  saveWhopCheckoutReference,
   updateProjectStatus,
   savePaymentRequest,
   confirmPayment,
@@ -15,6 +16,7 @@ import {
   saveMessage,
   getMessages,
   markMessageRead,
+  saveProjectDiscordTicket,
 } from "../store.js";
 import {
   createWhopClient,
@@ -23,6 +25,8 @@ import {
   isWhopConfigured,
   getWhopEnvironment,
 } from "../whop.js";
+import { createTicket, notifyTicket } from "../discordTicket.js";
+import { NEW_PROJECT_SERVICES } from "../../src/services.js";
 
 const router = Router();
 
@@ -158,6 +162,7 @@ router.post("/:id/whop-checkout", async (req, res) => {
     if (!checkout?.id) {
       return whopCheckoutFailure(req, res, 502, "WHOP_API_INVALID_RESPONSE", "Unable to start Whop checkout.");
     }
+    await saveWhopCheckoutReference(project.id, checkout.id);
     return res.json({ ok: true, sessionId: checkout.id, environment: getWhopEnvironment() });
   } catch (err) {
     return whopCheckoutFailure(req, res, 502, "WHOP_CHECKOUT_INTERNAL_ERROR", "Unable to start Whop checkout.", {
@@ -195,7 +200,16 @@ router.post("/", async (req, res) => {
       referralSource,
       promoterCode,
       submittedAt,
+      ticketId,
     } = req.body || {};
+
+    const normalizedService = String(service || "").trim();
+    if (!NEW_PROJECT_SERVICES.includes(normalizedService)) {
+      return res.status(400).json({
+        ok: false,
+        error: "That service is no longer available for new projects. Please choose a listed package or Custom & Enterprise.",
+      });
+    }
 
     const id = genProjectId();
 
@@ -212,7 +226,7 @@ router.post("/", async (req, res) => {
       data: {
         name: user.name || "",
         email: user.email,
-        service: service || "General Consult",
+        service: normalizedService,
         price: price || "—",
         projectUrl: projectUrl || "",
         projectType: projectType || "",
@@ -226,11 +240,15 @@ router.post("/", async (req, res) => {
     const created = await createProject({
       id,
       email: user.email,
-      service: service || "General Consult",
+      service: normalizedService,
       status: "active",
       submittedAt: submittedAt || new Date().toISOString(),
       messages: [intake],
     });
+
+    if (ticketId) {
+      await saveProjectDiscordTicket(id, { ticketId }).catch((error) => console.error("[projects/post] ticket id save failed:", error?.message || error));
+    }
 
     // Return the full intake payload to the frontend so it can immediately
     // render the initialized project even though the Neon table is normalized.
@@ -239,7 +257,7 @@ router.post("/", async (req, res) => {
       id,
       email: user.email,
       name: user.name || "",
-      service: service || "General Consult",
+      service: normalizedService,
       price: price || "—",
       projectUrl: projectUrl || "",
       projectType: projectType || "",
@@ -255,6 +273,29 @@ router.post("/", async (req, res) => {
   } catch (err) {
     console.error("[projects/post]", err);
     return res.status(500).json({ ok: false, error: "Failed to save project." });
+  }
+});
+
+// ── POST /api/projects/:id/ticket ────────────────────────────────────────────
+router.post("/:id/ticket", async (req, res) => {
+  try {
+    const user = await getUser(req);
+    if (!user) return unauthorized(res);
+    const existing = await getProjectById(req.params.id);
+    if (!existing || existing.email?.toLowerCase() !== user.email.toLowerCase()) return res.status(404).json({ ok: false, error: "Project not found." });
+    if (existing.discord_ticket_channel_id) return res.json({ ok: true, status: "reused", channelId: existing.discord_ticket_channel_id, url: `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${existing.discord_ticket_channel_id}` });
+    const intake = Array.isArray(existing.messages) ? existing.messages.find((message) => message?.type === "intake") : null;
+    const data = intake?.data || {};
+    const result = await createTicket({
+      projectId: existing.id, clientName: data.name || user.name, clientEmail: user.email, service: existing.service,
+      projectType: data.projectType, projectUrl: data.projectUrl, currentStage: data.stage, referralSource: data.referralSource,
+      mainIssue: data.mainIssue, discordUserId: user.discordUserId || undefined, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
+    });
+    if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
+    return res.json(result);
+  } catch (error) {
+    console.error("[projects/ticket]", error?.message || error);
+    return res.status(502).json({ ok: false, error: "Discord ticket service is unavailable." });
   }
 });
 
@@ -293,6 +334,10 @@ router.patch("/:id/cancel", async (req, res) => {
           }],
         }),
       }).catch(() => {});
+    }
+
+    if (project.discord_ticket_channel_id) {
+      notifyTicket({ channelId: project.discord_ticket_channel_id, type: "cancellation_request", details: { project_id: project.id, client: user.name || "Client", email: user.email, service: project.service || "—" } }).catch(() => {});
     }
 
     return res.json({ ok: true, project });

@@ -58,6 +58,19 @@ async function submitFeedback(id, rating, comment) {
   return res.json();
 }
 
+
+async function createDiscordTicket(projectId) {
+  const s = getSession();
+  if (!s) return { ok: false, error: "Your session has expired." };
+  const res = await fetch(`${apiBase}/api/projects/${projectId}/ticket`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } });
+  return res.json();
+}
+
+function connectDiscord() {
+  const s = getSession();
+  if (s?.token) window.location.href = `${apiBase}/api/auth/discord?token=${encodeURIComponent(s.token)}`;
+}
+
 const DELIVERY = {
   "48-Hour App Health Scan": "48 hours",
   "Google Play Testing Compliance Service": "3–5 days",
@@ -445,6 +458,7 @@ export default function Portal() {
   const [showChatModal,     setShowChatModal    ] = useState(false);
   const [messages,          setMessages         ] = useState([]);
   const [unreadCount,       setUnreadCount      ] = useState(0);
+  const [ticketState,       setTicketState      ] = useState({});
 
   // Guard so the auto-open-from-intake effect only ever fires ONCE per visit,
   // even though `projects` gets a new array reference every 10s from polling.
@@ -564,6 +578,14 @@ if (!session) {
     setAccepting(false);
   }
 
+  async function handleDiscordTicket(project) {
+    setTicketState((prev) => ({ ...prev, [project.id]: { loading: true } }));
+    const result = await createDiscordTicket(project.id);
+    if (result?.url) window.open(result.url, "_blank", "noopener");
+    setTicketState((prev) => ({ ...prev, [project.id]: { ...result, loading: false } }));
+    if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? { ...p, discord_ticket_channel_id: result.channelId } : p));
+  }
+
   async function handleFeedbackSubmit(rating, comment) {
     if (!feedbackTarget) return;
     setSubmittingFeedback(true);
@@ -589,6 +611,10 @@ if (!session) {
           </div>
           <div className="portal-header-right">
             <span className="portal-status-pill"><span className="pulse-dot" />OPERATIONAL</span>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
+              <button className="btn btn-ghost btn-sm" onClick={connectDiscord}>Connect Discord</button>
+              <span style={{ color: "#8899aa", fontSize: 10, maxWidth: 240, textAlign: "right" }}>We only use this to open your private support chat. We can't see your messages or DMs.</span>
+            </div>
             <button className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate("/login"); }}>
               Sign Out
             </button>
@@ -659,6 +685,19 @@ if (!session) {
                   <div className="portal-detail-right">
                     <StatsRow project={active} />
                     <TrustBlock />
+
+                    <div style={{ marginTop: 20, padding: "14px 16px", borderRadius: 8, border: "1px solid #5865f244", background: "#5865f211" }}>
+                      <div style={{ color: "#c4b5fd", fontWeight: 800, fontSize: 13 }}>Chat in Discord</div>
+                      <div style={{ color: "#aab4c4", fontSize: 12, margin: "6px 0 10px", lineHeight: 1.45 }}>Open a private support channel for this project.</div>
+                      <button className="btn btn-outline" onClick={() => handleDiscordTicket(active)} disabled={ticketState[active.id]?.loading}>
+                        {ticketState[active.id]?.loading ? "Opening…" : "Chat in Discord"}
+                      </button>
+                      {ticketState[active.id]?.status === "needs_join" && <div style={{ marginTop: 10, color: "#ffaa00", fontSize: 12 }}>
+                        Join our server first. <a href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noreferrer">Join Discord</a>
+                        <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => handleDiscordTicket(active)}>I've joined, continue</button>
+                      </div>}
+                      {ticketState[active.id]?.error && <div style={{ marginTop: 8, color: "#ff6b6b", fontSize: 12 }}>Discord is unavailable right now; your portal chat is still available.</div>}
+                    </div>
 
                     {/* ── Checkout button ── */}
                     {active.status === "in-analysis" && !active.payment && (

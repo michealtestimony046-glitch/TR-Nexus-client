@@ -11,6 +11,18 @@ if (!DATABASE_URL) {
 
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 
+let discordSchemaPromise;
+export async function ensureDiscordSchema() {
+  if (!discordSchemaPromise) {
+    discordSchemaPromise = (async () => {
+      await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discord_user_id TEXT`;
+      await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_channel_id TEXT`;
+      await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_id TEXT`;
+    })().catch((error) => { discordSchemaPromise = null; throw error; });
+  }
+  return discordSchemaPromise;
+}
+
 function db() {
   if (!sql) throw new Error("DATABASE_URL is not configured.");
   return sql;
@@ -100,10 +112,11 @@ export async function createSession(email) {
 
 export async function validateSession(token) {
   if (!token) return null;
+  await ensureDiscordSchema();
 
   try {
     const rows = await db()`
-      SELECT a.name, a.email
+      SELECT a.name, a.email, a.discord_user_id
       FROM sessions s
       INNER JOIN accounts a ON LOWER(a.email) = LOWER(s.email)
       WHERE s.token = ${token}
@@ -111,7 +124,7 @@ export async function validateSession(token) {
       LIMIT 1
     `;
 
-    return rows[0] ? { name: rows[0].name, email: rows[0].email } : null;
+    return rows[0] ? { name: rows[0].name, email: rows[0].email, discordUserId: rows[0].discord_user_id || null } : null;
   } catch (err) {
     console.error("[store] validateSession:", err);
     return null;
@@ -253,6 +266,45 @@ export async function getProjectsByEmail(email) {
   }
 }
 
+export async function getProjectByWhopCheckoutId(checkoutId) {
+  if (!checkoutId) return null;
+  try {
+    const rows = await db()`
+      SELECT *
+      FROM projects
+      WHERE payment->>'whop_checkout_configuration_id' = ${checkoutId}::text
+         OR payment->>'whop_checkout_session_id' = ${checkoutId}::text
+      ORDER BY submitted_at DESC
+      LIMIT 1
+    `;
+    return rows[0] || null;
+  } catch (err) {
+    console.error("[store] getProjectByWhopCheckoutId:", err);
+    return null;
+  }
+}
+
+export async function saveWhopCheckoutReference(id, checkoutId) {
+  if (!checkoutId) return null;
+  try {
+    const rows = await db()`
+      UPDATE projects
+      SET payment = COALESCE(payment, '{}'::jsonb) || ${json({
+        whop_checkout_configuration_id: checkoutId,
+        whop_checkout_session_id: checkoutId,
+        checkout_created_at: new Date().toISOString(),
+      })}::jsonb,
+      updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${id}::text
+      RETURNING *
+    `;
+    return rows[0] || null;
+  } catch (err) {
+    console.error("[store] saveWhopCheckoutReference:", err);
+    return null;
+  }
+}
+
 export async function createProject(project) {
   const rows = await db()`
     INSERT INTO projects (
@@ -309,6 +361,27 @@ export async function getProjectById(id) {
     console.error("[store] getProjectById:", err);
     return null;
   }
+}
+
+export async function updateDiscordUserId(email, discordUserId) {
+  await ensureDiscordSchema();
+  const rows = await db()`
+    UPDATE accounts SET discord_user_id = ${discordUserId || null}, updated_at = CURRENT_TIMESTAMP
+    WHERE LOWER(email) = LOWER(${email}) RETURNING *
+  `;
+  return rows[0] || null;
+}
+
+export async function saveProjectDiscordTicket(id, { ticketId, channelId } = {}) {
+  await ensureDiscordSchema();
+  const rows = await db()`
+    UPDATE projects SET
+      discord_ticket_id = COALESCE(${ticketId || null}, discord_ticket_id),
+      discord_ticket_channel_id = COALESCE(${channelId || null}, discord_ticket_channel_id),
+      updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${id} RETURNING *
+  `;
+  return rows[0] || null;
 }
 
 // ── Payments ─────────────────────────────────────────────────────────────────
@@ -444,11 +517,6 @@ export function createWhopEventStore(getSql) {
           FROM whop_processed_events AS processed
           WHERE processed.processed_at IS NOT NULL
             AND (processed.event_id = ${eventId}::text OR processed.payment_id = ${paymentId}::text)
-            AND EXISTS (
-              SELECT 1 FROM projects
-              WHERE payment->>'status' = 'paid'
-                AND payment->>'whop_payment_id' = ${paymentId}::text
-            )
           LIMIT 1
         `;
         return rows.length === 0;

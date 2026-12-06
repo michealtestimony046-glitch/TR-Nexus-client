@@ -125,6 +125,9 @@ test("normal card payment records paid total and subtotal and marks project paid
   assert.equal(deps.project.payment.method, "whop");
   assert.equal(deps.project.payment.whop_payment_id, "pay_test_1");
   assert.equal(deps.project.payment.amount, 49);
+  assert.equal(deps.project.payment.list_price, 49);
+  assert.equal(deps.project.payment.amount_paid, 49);
+  assert.equal(deps.project.payment.discount_amount, 0);
   assert.equal(deps.project.payment.total, 49);
   assert.equal(deps.project.payment.usd_total, 49);
   assert.equal(deps.project.payment.subtotal, 49);
@@ -174,9 +177,32 @@ test("free 100% promo order with null card fields preserves zero paid total and 
   assert.equal(deps.project.payment.card_exp_year, null);
   assert.equal(deps.project.payment.membership_status, "completed");
   assert.equal(deps.project.status, "in-analysis");
-  assert.ok(deps.alerts.some(([title, description]) => title.includes("amount differs") && description.includes("Paid: 0 USD")));
+  assert.equal(deps.project.payment.list_price, 49);
+  assert.equal(deps.project.payment.amount_paid, 0);
+  assert.equal(deps.project.payment.discount_amount, 49);
+  assert.equal(deps.alerts.some(([title]) => title.includes("amount differs")), false);
   assert.equal(Object.hasOwn(freeOrder.data, "customer_email"), false);
   assert.equal(Object.hasOwn(deps.project, "email"), false);
+});
+
+test("discounted payment below list price is marked paid and records discount metadata", async () => {
+  const deps = makeDeps();
+  const discounted = makeEvent({
+    total: 29,
+    usd_total: 29,
+    subtotal: 49,
+    promo_code: "LAUNCH20",
+  });
+
+  const result = await processWhopEvent(discounted, deps);
+
+  assert.equal(result.kind, "updated");
+  assert.equal(deps.project.payment.status, "paid");
+  assert.equal(deps.project.payment.list_price, 49);
+  assert.equal(deps.project.payment.amount_paid, 29);
+  assert.equal(deps.project.payment.discount_amount, 20);
+  assert.equal(deps.project.payment.promo_code, "LAUNCH20");
+  assert.ok(deps.alerts.some(([title, description]) => title.includes("payment confirmed") && description.includes("Amount paid: $29.00 USD")));
 });
 
 test("bad signature is rejected without changing payment", async () => {
@@ -253,20 +279,20 @@ test("unexpected webhook error logs safe reason/project and alerts Whop webhook 
   assert.doesNotMatch(alerts[0][1], /TEST_SECRET/);
 });
 
-test("wrong plan is rejected and alerted without marking the event processed", async () => {
+test("wrong plan is sent to manual review and marked processed idempotently", async () => {
   const deps = makeDeps();
   const result = await processWhopEvent(makeEvent({ plan_id: "plan_wrong" }), deps);
-  assert.equal(result.kind, "rejected-plan");
+  assert.equal(result.kind, "manual-review-plan");
   assert.equal(deps.project.payment, null);
-  assert.ok(deps.alerts.some(([title]) => title.includes("plan mismatch")));
-  assert.equal(deps.processedEvents.size, 0);
+  assert.ok(deps.alerts.some(([title]) => title.includes("Needs manual review")));
+  assert.equal(deps.processedEvents.size, 1);
 });
 
-test("missing metadata is rejected and alerted without marking the event processed", async () => {
+test("missing metadata falls back and unmatched payment is sent to manual review", async () => {
   const deps = makeDeps();
   const result = await processWhopEvent(makeEvent({ metadata: {} }), deps);
-  assert.equal(result.kind, "rejected-metadata");
+  assert.equal(result.kind, "manual-review-unmatched");
   assert.equal(deps.project.payment, null);
-  assert.ok(deps.alerts.some(([title]) => title.includes("missing project metadata")));
-  assert.equal(deps.processedEvents.size, 0);
+  assert.ok(deps.alerts.some(([title]) => title.includes("Needs manual review")));
+  assert.equal(deps.processedEvents.size, 1);
 });

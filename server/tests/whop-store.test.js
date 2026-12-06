@@ -69,7 +69,6 @@ test("all Whop event-store query parameters are explicitly typed and event IDs p
       const match = [...processed.values()].find((entry) =>
         entry.processed && (entry.eventId === eventId || (paymentId && entry.paymentId === paymentId))
       );
-      if (text.includes("AND EXISTS") && !recordedPayments.has(paymentId)) return [];
       return match ? [{ event_id: match.eventId }] : [];
     }
     if (text.includes("INSERT INTO whop_processed_events")) {
@@ -102,8 +101,8 @@ test("all Whop event-store query parameters are explicitly typed and event IDs p
   });
   assert.equal(
     await store.claimWhopEvent("evt_legacy_failed", "pay_legacy_failed", "payment.succeeded"),
-    true,
-    "a legacy marker without a matching paid project record must not block replay"
+    false,
+    "a completed manual-review marker must block duplicate payment processing"
   );
   assertEveryParameterIsCast(sql.statements);
 });
