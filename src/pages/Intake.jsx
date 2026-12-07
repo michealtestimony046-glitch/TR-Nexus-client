@@ -3,6 +3,7 @@ import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import { SERVICES } from "../services.js";
+import { buildLoginPath, buildServiceIntakePath, clearStoredTicketLink, getTicketChannelId } from "../ticket-link.js";
 
 const DISCORD_URL = "https://discord.gg/G5cTHe87uQ";
 const CALENDLY_URL = "https://calendly.com/benedictadogbo13";
@@ -217,6 +218,7 @@ export default function Intake() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const presetService = params.get("service") || "";
+  const ticketChannelId = getTicketChannelId(window.location.search);
 
   const [name, setName] = useState(session?.name || "");
   const [projectUrl, setProjectUrl] = useState("");
@@ -251,7 +253,7 @@ export default function Intake() {
               This keeps your details secure and routed correctly to our team.
             </p>
             <div className="auth-gate-actions">
-              <button className="btn btn-primary" onClick={() => navigate(`/login?next=/intake${presetService ? `?service=${encodeURIComponent(presetService)}` : ""}`)}>
+              <button className="btn btn-primary" onClick={() => navigate(buildLoginPath(buildServiceIntakePath(presetService, ticketChannelId)))}>
                 Sign In or Create Account
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <path d="M5 12h14M13 5l7 7-7 7" />
@@ -302,7 +304,9 @@ export default function Intake() {
     const s = getSession();
     if (!s?.token) return;
     setDiscordState({ loading: true });
-    const returnTo = `/portal?discord_action=chat&project_id=${encodeURIComponent(projectId)}`;
+    const portalParams = new URLSearchParams({ discord_action: "chat", project_id: projectId });
+    if (ticketChannelId) portalParams.set("ticket", ticketChannelId);
+    const returnTo = `/portal?${portalParams}`;
     startDiscordConnect(s.token, returnTo, projectId)
       .then((result) => { if (!result?.ok) setDiscordState({ error: result?.error || "Discord linking is unavailable." }); })
       .catch((error) => setDiscordState({ error: error.message || "Discord linking is unavailable." }));
@@ -320,7 +324,7 @@ export default function Intake() {
     if (!s?.token) {
       setSubmitError("Your session has expired. Please sign in again.");
       setSubmitting(false);
-      navigate(`/login?next=/intake${presetService ? `?service=${encodeURIComponent(presetService)}` : ""}`);
+      navigate(buildLoginPath(buildServiceIntakePath(presetService, ticketChannelId)));
       return;
     }
 
@@ -337,7 +341,7 @@ export default function Intake() {
       mainIssue,
       referralSource: referral,
       promoterCode: referral === "Promoter Code" ? code : null,
-      ticketId: params.get("ticket") || null,
+      existingTicketChannelId: ticketChannelId,
       submittedAt: new Date().toISOString(),
     };
 
@@ -359,7 +363,7 @@ export default function Intake() {
       if (projectResult?.error === "Unauthorized.") {
         setSubmitError("Your session has expired. Please sign in again.");
         setSubmitting(false);
-        navigate(`/login?next=/intake${presetService ? `?service=${encodeURIComponent(presetService)}` : ""}`);
+        navigate(buildLoginPath(buildServiceIntakePath(presetService, ticketChannelId)));
         return;
       }
 
@@ -371,6 +375,51 @@ setSubmitError(
     }
 
     setProjectId(projectResult.project.id);
+    if (ticketChannelId) {
+      let linkResult = null;
+      let sentToTicketService = false;
+      try {
+        sentToTicketService = true;
+        console.info("[ticket/link]", { event: "service_request", ticketParamCaptured: "yes", savedOnProject: projectResult.project.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes" });
+        const response = await fetch(`${apiBase}/api/projects/${encodeURIComponent(projectResult.project.id)}/ticket`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.token}` },
+          body: JSON.stringify({ postProjectSummary: true }),
+        });
+        linkResult = await response.json();
+        setDiscordState({ ...linkResult, loading: false });
+        console.info("[ticket/link]", { event: "service_result", ticketParamCaptured: "yes", savedOnProject: projectResult.project.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes", serviceResultStatus: linkResult?.status || "error" });
+        if (linkResult?.channelId && linkResult?.url) {
+          // The server returns the canonical channel after validating the link;
+          // subsequent portal clicks use that persisted project channel ID.
+          console.info("[ticket/link]", {
+            event: "project_linked",
+            ticketParamCaptured: "yes",
+            savedOnProject: "yes",
+            sentToTicketService: sentToTicketService ? "yes" : "no",
+            serviceResultStatus: linkResult.status || "unknown",
+          });
+        }
+      } catch (error) {
+        console.warn("[ticket/link]", {
+          event: "service_call_failed",
+          ticketParamCaptured: "yes",
+          savedOnProject: projectResult.project.existingTicketChannelId ? "yes" : "no",
+          sentToTicketService: sentToTicketService ? "yes" : "no",
+          serviceResultStatus: "unavailable",
+        });
+      }
+      if (!sentToTicketService || !linkResult?.ok) {
+        console.warn("[ticket/link]", {
+          event: "link_not_completed",
+          ticketParamCaptured: "yes",
+          savedOnProject: projectResult.project.existingTicketChannelId ? "yes" : "no",
+          sentToTicketService: sentToTicketService ? "yes" : "no",
+          serviceResultStatus: linkResult?.status || "error",
+        });
+      }
+      clearStoredTicketLink();
+    }
     setInitialized(true);
     setSubmitting(false);
   }

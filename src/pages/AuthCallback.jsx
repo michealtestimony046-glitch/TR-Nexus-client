@@ -3,6 +3,19 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { saveSession } from "../auth.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
+function safeReturnTarget(value) {
+  const candidate = String(value || "/portal");
+  if (!candidate.startsWith("/") || candidate.startsWith("//")) return "/portal";
+  try {
+    const target = new URL(candidate, window.location.origin);
+    return target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : "/portal";
+  } catch { return "/portal"; }
+}
+
+function loginTarget(returnTo) {
+  return `/login?${new URLSearchParams({ next: safeReturnTarget(returnTo) })}`;
+}
+
 /**
  * Landing page for OAuth redirects (GitHub / Google).
  * The backend redirects here with ?token=...&name=...&email=...&expiresAt=...
@@ -20,22 +33,23 @@ export default function AuthCallback() {
     const email     = params.get("email");
     const expiresAt = params.get("expiresAt");
     const err       = params.get("error");
+    const returnTo  = safeReturnTarget(params.get("return_to"));
 
     if (err) {
       setError(decodeURIComponent(err).replace(/_/g, " "));
-      setTimeout(() => navigate("/login", { replace: true }), 3000);
+      setTimeout(() => navigate(loginTarget(returnTo), { replace: true }), 3000);
       return;
     }
 
     if (!token || !email) {
       setError("Incomplete session data from OAuth provider.");
-      setTimeout(() => navigate("/login", { replace: true }), 3000);
+      setTimeout(() => navigate(loginTarget(returnTo), { replace: true }), 3000);
       return;
     }
 
     saveSession({ token, name, email, expiresAt: Number(expiresAt) });
     refresh();
-    navigate("/portal", { replace: true });
+    navigate(returnTo, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

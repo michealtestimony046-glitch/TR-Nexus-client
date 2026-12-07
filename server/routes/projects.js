@@ -29,6 +29,7 @@ import {
 import { createTicket, notifyTicket } from "../discordTicket.js";
 import { verifyProjectWhopPayment } from "./whop.js";
 import { NEW_PROJECT_SERVICES } from "../../src/services.js";
+import { buildTicketServicePayload, isValidDiscordChannelId } from "../ticket-link.js";
 
 const router = Router();
 
@@ -214,7 +215,7 @@ router.post("/", async (req, res) => {
       referralSource,
       promoterCode,
       submittedAt,
-      ticketId,
+      existingTicketChannelId,
     } = req.body || {};
 
     const normalizedService = String(service || "").trim();
@@ -260,9 +261,12 @@ router.post("/", async (req, res) => {
       messages: [intake],
     });
 
-    if (ticketId) {
-      await saveProjectDiscordTicket(id, { ticketId }).catch((error) => console.error("[projects/post] ticket id save failed:", error?.message || error));
+    const linkedChannelId = isValidDiscordChannelId(existingTicketChannelId) ? String(existingTicketChannelId) : null;
+    if (linkedChannelId) {
+      const linkedChannelUrl = `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${linkedChannelId}`;
+      await saveProjectDiscordTicket(id, { ticketId: linkedChannelId, channelId: linkedChannelId, url: linkedChannelUrl });
     }
+    console.info("[ticket/link]", { event: "project_saved", projectId: id, ticketParamCaptured: linkedChannelId ? "yes" : "no", savedOnProject: linkedChannelId ? "yes" : "no" });
 
     // Return the full intake payload to the frontend so it can immediately
     // render the initialized project even though the Neon table is normalized.
@@ -279,6 +283,7 @@ router.post("/", async (req, res) => {
       mainIssue: mainIssue || "",
       referralSource: referralSource || "",
       promoterCode: promoterCode || null,
+      existingTicketChannelId: linkedChannelId,
       submittedAt: submittedAt || new Date().toISOString(),
       status: created?.status || "active",
     };
@@ -299,11 +304,11 @@ router.post("/:id/ticket", async (req, res) => {
     if (!existing || existing.email?.toLowerCase() !== user.email.toLowerCase()) return res.status(404).json({ ok: false, error: "Project not found." });
     const intake = Array.isArray(existing.messages) ? existing.messages.find((message) => message?.type === "intake") : null;
     const data = intake?.data || {};
-    const result = await createTicket({
-      projectId: existing.id, clientName: data.name || user.name, clientEmail: user.email, service: existing.service,
-      projectType: data.projectType, projectUrl: data.projectUrl, currentStage: data.stage, referralSource: data.referralSource,
-      mainIssue: data.mainIssue, discordUserId: user.discordUserId || null, discordUsername: user.discordUsername || null, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
-    });
+    const postProjectSummary = req.body?.postProjectSummary === true;
+    const payload = buildTicketServicePayload(existing, user, data, { postProjectSummary });
+    console.info("[ticket/link]", { event: "service_request", projectId: existing.id, ticketParamCaptured: payload.existingTicketChannelId ? "yes" : "no", savedOnProject: payload.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes" });
+    const result = await createTicket(payload);
+    console.info("[ticket/link]", { event: "service_result", projectId: existing.id, serviceResultStatus: result?.status || "error" });
     const ticketUrl = result?.url || (result?.channelId
       ? `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${result.channelId}`
       : existing.discord_ticket_url || null);

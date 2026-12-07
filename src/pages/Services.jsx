@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { SERVICES } from "../services.js";
+import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
 
 function ServiceDrawer({ service, onClose, onProceed }) {
   useEffect(() => {
@@ -66,13 +67,15 @@ function ServiceDrawer({ service, onClose, onProceed }) {
 
 export default function Services() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [active, setActive] = useState(null);
 
   const activeService = SERVICES.flatMap((c) => c.items).find((s) => s.id === active) || null;
 
   function handleProceed() {
     if (activeService) {
-      navigate(`/intake?service=${encodeURIComponent(activeService.name)}`);
+      const ticketChannelId = getTicketChannelId(location.search);
+      navigate(buildServiceIntakePath(activeService.name, ticketChannelId));
     }
   }
 

@@ -27,11 +27,13 @@ test("ticket create sends the saved Discord ID and returns service status", asyn
   };
 
   try {
-    const result = await createTicket({ projectId: "TR-TEST-1", discordUserId: "discord-123", clientEmail: "client@example.com", service: "Launch Validation Starter" });
+    const result = await createTicket({ projectId: "TR-TEST-1", discordUserId: "discord-123", clientEmail: "client@example.com", service: "Launch Validation Starter", existingTicketChannelId: "12345678901234567", postProjectSummary: true });
     assert.equal(result.status, "created");
     assert.equal(request.url, "https://tickets.example.com/api/ticket/create");
     assert.equal(request.options.headers["x-internal-secret"], "test-secret");
     assert.equal(JSON.parse(request.options.body).discordUserId, "discord-123");
+    assert.equal(JSON.parse(request.options.body).existingTicketChannelId, "12345678901234567");
+    assert.equal(JSON.parse(request.options.body).postProjectSummary, true);
   } finally {
     restoreEnvironment();
   }

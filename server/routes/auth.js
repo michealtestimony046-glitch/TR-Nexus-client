@@ -12,6 +12,32 @@ import passportInstance from "../passport.js";
 const router = Router();
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || "").trim().replace(/\/$/, "");
+const FRONTEND_BASE = FRONTEND_URL || "http://localhost:5173";
+
+function safeOAuthReturnPath(value) {
+  const candidate = String(value || "/portal");
+  if (!candidate.startsWith("/") || candidate.startsWith("//")) return "/portal";
+  try {
+    const target = new URL(candidate, FRONTEND_BASE);
+    return target.origin === new URL(FRONTEND_BASE).origin ? `${target.pathname}${target.search}${target.hash}` : "/portal";
+  } catch { return "/portal"; }
+}
+
+function encodeOAuthReturnPath(value) {
+  return Buffer.from(JSON.stringify({ returnPath: safeOAuthReturnPath(value) })).toString("base64url");
+}
+
+function decodeOAuthReturnPath(value) {
+  try { return safeOAuthReturnPath(JSON.parse(Buffer.from(String(value || ""), "base64url").toString("utf8")).returnPath); }
+  catch { return "/portal"; }
+}
+
+function oauthLoginRedirect(returnPath, error) {
+  const target = new URL("/login", FRONTEND_BASE);
+  target.searchParams.set("next", safeOAuthReturnPath(returnPath));
+  if (error) target.searchParams.set("error", error);
+  return target.toString();
+}
 
 function genCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function bearer(req) { const value = req.headers.authorization || ""; return value.startsWith("Bearer ") ? value.slice(7) : String(req.query.token || ""); }
@@ -183,68 +209,60 @@ router.post("/reset", async (req, res) => {
 });
 
 // ── GitHub OAuth ──────────────────────────────────────────────────────────────
-router.get(
-  "/github",
-  (req, res, next) => {
-    if (!process.env.GITHUB_CLIENT_ID) {
-      return res.redirect(`${FRONTEND_URL}/login?error=GitHub+OAuth+not+configured`);
-    }
-    next();
-  },
-  passportInstance.authenticate("github", { scope: ["user:email"] })
-);
+router.get("/github", (req, res, next) => {
+  const returnPath = safeOAuthReturnPath(req.query.return_to);
+  if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_CLIENT_SECRET) return res.redirect(oauthLoginRedirect(returnPath, "GitHub OAuth not configured"));
+  const state = encodeOAuthReturnPath(returnPath);
+  console.info("[ticket/link]", { event: "oauth_start", provider: "github", ticketParamCaptured: new URL(returnPath, FRONTEND_BASE).searchParams.has("ticket") ? "yes" : "no" });
+  return passportInstance.authenticate("github", { scope: ["user:email"], state })(req, res, next);
+});
 
-router.get(
-  "/github/callback",
-  passportInstance.authenticate("github", {
-    failureRedirect: `${FRONTEND_URL}/login?error=github_oauth_failed`,
-  }),
-  (req, res) => {
-    createSession(req.user.email)
-      .then(({ token, expiresAt }) => {
-        const params = new URLSearchParams({
-          token, name: req.user.name, email: req.user.email, expiresAt: String(expiresAt),
-        });
-        res.redirect(`${FRONTEND_URL}/auth/callback?${params}`);
-      })
-      .catch((err) => {
-        console.error("[github/callback]", err.message);
-        res.redirect(`${FRONTEND_URL}/login?error=session_failed`);
-      });
-  }
-);
+router.get("/github/callback", (req, res, next) => {
+  const returnPath = decodeOAuthReturnPath(req.query.state);
+  return passportInstance.authenticate("github", {
+    failureRedirect: oauthLoginRedirect(returnPath, "github_oauth_failed"),
+  })(req, res, next);
+}, (req, res) => {
+  const returnPath = decodeOAuthReturnPath(req.query.state);
+  createSession(req.user.email)
+    .then(({ token, expiresAt }) => {
+      const params = new URLSearchParams({ token, name: req.user.name, email: req.user.email, expiresAt: String(expiresAt), return_to: returnPath });
+      console.info("[ticket/link]", { event: "oauth_callback", provider: "github", ticketParamCaptured: new URL(returnPath, FRONTEND_BASE).searchParams.has("ticket") ? "yes" : "no" });
+      res.redirect(`${FRONTEND_BASE}/auth/callback?${params}`);
+    })
+    .catch((err) => {
+      console.error("[github/callback]", err.message);
+      res.redirect(oauthLoginRedirect(returnPath, "session_failed"));
+    });
+});
 
 // ── Google OAuth ──────────────────────────────────────────────────────────────
-router.get(
-  "/google",
-  (req, res, next) => {
-    if (!process.env.GOOGLE_CLIENT_ID) {
-      return res.redirect(`${FRONTEND_URL}/login?error=Google+OAuth+not+configured`);
-    }
-    next();
-  },
-  passportInstance.authenticate("google", { scope: ["profile", "email"] })
-);
+router.get("/google", (req, res, next) => {
+  const returnPath = safeOAuthReturnPath(req.query.return_to);
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return res.redirect(oauthLoginRedirect(returnPath, "Google OAuth not configured"));
+  const state = encodeOAuthReturnPath(returnPath);
+  console.info("[ticket/link]", { event: "oauth_start", provider: "google", ticketParamCaptured: new URL(returnPath, FRONTEND_BASE).searchParams.has("ticket") ? "yes" : "no" });
+  return passportInstance.authenticate("google", { scope: ["profile", "email"], state })(req, res, next);
+});
 
-router.get(
-  "/google/callback",
-  passportInstance.authenticate("google", {
-    failureRedirect: `${FRONTEND_URL}/login?error=google_oauth_failed`,
-  }),
-  (req, res) => {
-    createSession(req.user.email)
-      .then(({ token, expiresAt }) => {
-        const params = new URLSearchParams({
-          token, name: req.user.name, email: req.user.email, expiresAt: String(expiresAt),
-        });
-        res.redirect(`${FRONTEND_URL}/auth/callback?${params}`);
-      })
-      .catch((err) => {
-        console.error("[google/callback]", err.message);
-        res.redirect(`${FRONTEND_URL}/login?error=session_failed`);
-      });
-  }
-);
+router.get("/google/callback", (req, res, next) => {
+  const returnPath = decodeOAuthReturnPath(req.query.state);
+  return passportInstance.authenticate("google", {
+    failureRedirect: oauthLoginRedirect(returnPath, "google_oauth_failed"),
+  })(req, res, next);
+}, (req, res) => {
+  const returnPath = decodeOAuthReturnPath(req.query.state);
+  createSession(req.user.email)
+    .then(({ token, expiresAt }) => {
+      const params = new URLSearchParams({ token, name: req.user.name, email: req.user.email, expiresAt: String(expiresAt), return_to: returnPath });
+      console.info("[ticket/link]", { event: "oauth_callback", provider: "google", ticketParamCaptured: new URL(returnPath, FRONTEND_BASE).searchParams.has("ticket") ? "yes" : "no" });
+      res.redirect(`${FRONTEND_BASE}/auth/callback?${params}`);
+    })
+    .catch((err) => {
+      console.error("[google/callback]", err.message);
+      res.redirect(oauthLoginRedirect(returnPath, "session_failed"));
+    });
+});
 
 
 // ── Discord OAuth2 linking (identify scope only) ─────────────────────────────
