@@ -693,7 +693,7 @@ export default function Portal() {
       if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? { ...p, discord_ticket_channel_id: result.channelId } : p));
     } catch (error) {
       console.error("[Portal] Discord ticket failed:", error);
-      setTicketState((prev) => ({ ...prev, [project.id]: { loading: false, error: "Discord ticket service is unavailable." } }));
+      setTicketState((prev) => ({ ...prev, [project.id]: { loading: false, status: "error", code: "TICKET_NETWORK_ERROR", error: error?.message || "Discord ticket service is unavailable." } }));
     }
   }
 
@@ -826,7 +826,10 @@ export default function Portal() {
                         Join our server first. <a href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noreferrer">Join Discord</a>
                         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => handleDiscordTicket(active)}>I've joined, continue</button>
                       </div>}
-                      {ticketState[active.id]?.error && <div style={{ marginTop: 8, color: "#ff6b6b", fontSize: 12 }}>Discord is unavailable right now; your portal chat is still available.</div>}
+                      {ticketState[active.id]?.status === "staff_only" && <div style={{ marginTop: 10, color: "#ffaa00", fontSize: 12 }}>Your ticket was created for staff. Join Discord to access the private client channel.</div>}
+                      {ticketState[active.id]?.error && <div style={{ marginTop: 8, color: "#ff6b6b", fontSize: 12 }}>
+                        Discord ticket failed{ticketState[active.id]?.code ? ` [${ticketState[active.id].code}]` : ""}: {ticketState[active.id].error}. Portal chat is still available.
+                      </div>}
                     </div>
 
                     {/* ── Checkout button ── */}

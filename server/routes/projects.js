@@ -292,13 +292,21 @@ router.post("/:id/ticket", async (req, res) => {
     const result = await createTicket({
       projectId: existing.id, clientName: data.name || user.name, clientEmail: user.email, service: existing.service,
       projectType: data.projectType, projectUrl: data.projectUrl, currentStage: data.stage, referralSource: data.referralSource,
-      mainIssue: data.mainIssue, discordUserId: user.discordUserId || undefined, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
+      mainIssue: data.mainIssue, discordUserId: user.discordUserId || null, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
     });
     if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
-    return res.json(result);
+    if (!result?.ok) {
+      return res.status(502).json({
+        ok: false,
+        status: result?.status || "error",
+        code: result?.code || "TICKET_CREATE_FAILED",
+        error: result?.error || "Discord ticket creation failed.",
+      });
+    }
+    return res.json({ ...result, ok: true, status: result.status || "error" });
   } catch (error) {
-    console.error("[projects/ticket]", error?.message || error);
-    return res.status(502).json({ ok: false, error: "Discord ticket service is unavailable." });
+    console.error("[ticket/create] route_failed", { projectId: req.params.id, code: "TICKET_CREATE_INTERNAL_ERROR", error: error?.message || "unknown" });
+    return res.status(502).json({ ok: false, status: "error", code: "TICKET_CREATE_INTERNAL_ERROR", error: "Discord ticket service is unavailable." });
   }
 });
 

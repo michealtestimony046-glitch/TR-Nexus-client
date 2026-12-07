@@ -203,7 +203,8 @@ function InitializedScreen({ projectId, onDiscord, onConnectDiscord, onPortal, d
       {discordState?.status === "needs_join" && <p className="init-note" style={{ color: "#ffaa00" }}>
         Join our server first: <a href={import.meta.env.VITE_DISCORD_INVITE_URL || DISCORD_URL} target="_blank" rel="noreferrer">Join Discord</a>. <button className="btn btn-ghost btn-sm" onClick={onRetryDiscord}>I've joined, continue</button>
       </p>}
-      {discordState?.error && <p className="init-note" style={{ color: "#ff6b6b" }}>Discord is unavailable right now; you can still continue in your portal.</p>}
+      {discordState?.status === "staff_only" && <p className="init-note" style={{ color: "#ffaa00" }}>Your ticket was created for staff. Join Discord to access the private client channel.</p>}
+      {discordState?.error && <p className="init-note" style={{ color: "#ff6b6b" }}>Discord ticket failed{discordState?.code ? ` [${discordState.code}]` : ""}: {discordState.error}. Portal chat is still available.</p>}
       <p className="init-note">
         You can access both chat and Discord anytime from your portal. Chat is available 24/7, or continue to Discord for real-time support.
       </p>
