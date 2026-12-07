@@ -437,7 +437,7 @@ section { padding: 90px 0; position: relative; }
   background: linear-gradient(180deg, var(--bg-elev), var(--bg));
   text-align: center;
 }
-.cta-strip h2 { font-size: clamp(28px, 4vw, 40px); margin: 0 0 14px; letterSpacing: -0.02em; }
+.cta-strip h2 { font-size: clamp(28px, 4vw, 40px); margin: 0 0 14px; letter-spacing: -0.02em; }
 .cta-strip p { color: var(--text-dim); margin: 0 0 28px; font-size: 17px; }
 
 /* INTAKE PAGE */
