@@ -319,6 +319,7 @@ router.post("/:id/ticket", async (req, res) => {
         status: result?.status || "error",
         code: result?.code || "TICKET_CREATE_FAILED",
         error: result?.error || "Discord ticket creation failed.",
+        reason: result?.reason || null,
       });
     }
     return res.json({ ...result, ...(ticketUrl ? { url: ticketUrl } : {}), ok: true, status: result.status || "error" });

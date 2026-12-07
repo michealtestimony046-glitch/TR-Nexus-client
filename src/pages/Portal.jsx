@@ -862,7 +862,7 @@ export default function Portal() {
                       </div>}
                       {ticketState[active.id]?.status === "staff_only" && <div style={{ marginTop: 10, color: "#ffaa00", fontSize: 12 }}>Your ticket was created for staff. Join Discord to access the private client channel.</div>}
                       {ticketState[active.id]?.error && <div style={{ marginTop: 8, color: "#ff6b6b", fontSize: 12 }}>
-                        Discord ticket failed{ticketState[active.id]?.code ? ` [${ticketState[active.id].code}]` : ""}: {ticketState[active.id].error}. Portal chat is still available.
+                        Discord ticket failed{ticketState[active.id]?.code ? ` [${ticketState[active.id].code}]` : ""}{ticketState[active.id]?.reason ? ` (${ticketState[active.id].reason})` : ""}: {ticketState[active.id].error}. Portal chat is still available.
                       </div>}
                     </div>
 

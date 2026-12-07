@@ -28,6 +28,7 @@ async function call(path, body) {
         status: data.status || "error",
         code: data.code || `TICKET_SERVICE_HTTP_${response.status}`,
         error: data.error || `Ticket service returned HTTP ${response.status}`,
+        reason: data.reason || null,
       };
     }
     return { ok: true, ...data };

@@ -52,6 +52,25 @@ test("ticket create preserves needs_join status for the UI", async () => {
   }
 });
 
+test("ticket create preserves a safe reason from the ticket service", async () => {
+  process.env.TICKET_SERVICE_URL = "https://tickets.example.com";
+  process.env.INTERNAL_API_SECRET = "test-secret";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    ok: false,
+    status: "error",
+    code: "DISCORD_REST_ERROR",
+    error: "Discord rejected the ticket request.",
+    reason: "invalid_channel_name",
+  }), { status: 502 });
+  try {
+    const result = await createTicket({ projectId: "TR-TEST-5" });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "invalid_channel_name");
+  } finally {
+    restoreEnvironment();
+  }
+});
+
 test("ticket create reports each missing configuration by name", async () => {
   delete process.env.TICKET_SERVICE_URL;
   process.env.INTERNAL_API_SECRET = "test-secret";
