@@ -46,7 +46,22 @@ test("ticket param survives login and OAuth return paths through project initial
   const projectCreatePayload = { service: "Launch Validation Starter", existingTicketChannelId: getTicketChannelId(restoredPath.search) };
   const project = { id: "TR-2026-1331", service: projectCreatePayload.service, discord_ticket_channel_id: projectCreatePayload.existingTicketChannelId };
   assert.equal(getExistingTicketChannelId(project), channelId);
-  const servicePayload = buildTicketServicePayload(project, { email: "client@example.com", name: "Client" }, {}, { postProjectSummary: true });
+  const servicePayload = buildTicketServicePayload(project, { email: "client@example.com", name: "Client" }, {}, {
+    linkExistingTicketOnly: true,
+  });
   assert.equal(servicePayload.existingTicketChannelId, channelId);
   assert.equal(servicePayload.postProjectSummary, true);
+  assert.equal(servicePayload.linkExistingTicketOnly, true);
+});
+
+test("link-only requests cannot be enabled without a validated existing channel", () => {
+  const payload = buildTicketServicePayload(
+    { id: "TR-2026-1331", service: "Launch Validation Starter" },
+    { email: "client@example.com", name: "Client" },
+    {},
+    { linkExistingTicketOnly: true },
+  );
+  assert.equal(payload.existingTicketChannelId, null);
+  assert.equal(payload.postProjectSummary, false);
+  assert.equal(payload.linkExistingTicketOnly, false);
 });

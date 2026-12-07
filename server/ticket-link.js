@@ -7,7 +7,7 @@ export function getExistingTicketChannelId(project = {}) {
   return isValidDiscordChannelId(channelId) ? String(channelId) : null;
 }
 
-export function buildTicketServicePayload(project, user, intake = {}, { postProjectSummary = false } = {}) {
+export function buildTicketServicePayload(project, user, intake = {}, { postProjectSummary = false, linkExistingTicketOnly = false } = {}) {
   const channelId = getExistingTicketChannelId(project);
   return {
     projectId: project.id,
@@ -22,6 +22,7 @@ export function buildTicketServicePayload(project, user, intake = {}, { postProj
     discordUserId: user.discordUserId || null,
     discordUsername: user.discordUsername || null,
     existingTicketChannelId: channelId,
-    postProjectSummary: Boolean(postProjectSummary && channelId),
+    postProjectSummary: Boolean((postProjectSummary || linkExistingTicketOnly) && channelId),
+    linkExistingTicketOnly: Boolean(linkExistingTicketOnly && channelId),
   };
 }

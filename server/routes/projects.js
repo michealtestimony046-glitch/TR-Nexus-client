@@ -296,7 +296,7 @@ router.post("/", async (req, res) => {
 });
 
 // ── POST /api/projects/:id/ticket ────────────────────────────────────────────
-router.post("/:id/ticket", async (req, res) => {
+async function handleProjectTicket(req, res, { linkExistingTicketOnly = false } = {}) {
   try {
     const user = await getUser(req);
     if (!user) return unauthorized(res);
@@ -304,8 +304,19 @@ router.post("/:id/ticket", async (req, res) => {
     if (!existing || existing.email?.toLowerCase() !== user.email.toLowerCase()) return res.status(404).json({ ok: false, error: "Project not found." });
     const intake = Array.isArray(existing.messages) ? existing.messages.find((message) => message?.type === "intake") : null;
     const data = intake?.data || {};
-    const postProjectSummary = req.body?.postProjectSummary === true;
-    const payload = buildTicketServicePayload(existing, user, data, { postProjectSummary });
+    const payload = buildTicketServicePayload(existing, user, data, {
+      postProjectSummary: linkExistingTicketOnly || req.body?.postProjectSummary === true,
+      linkExistingTicketOnly,
+    });
+    if (linkExistingTicketOnly && !payload.existingTicketChannelId) {
+      return res.status(409).json({
+        ok: false,
+        status: "error",
+        code: "EXISTING_TICKET_REQUIRED",
+        error: "This link requires an existing Discord ticket.",
+        reason: "existing_ticket_required",
+      });
+    }
     console.info("[ticket/link]", { event: "service_request", projectId: existing.id, ticketParamCaptured: payload.existingTicketChannelId ? "yes" : "no", savedOnProject: payload.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes" });
     const result = await createTicket(payload);
     console.info("[ticket/link]", { event: "service_result", projectId: existing.id, serviceResultStatus: result?.status || "error" });
@@ -327,7 +338,10 @@ router.post("/:id/ticket", async (req, res) => {
     console.error("[ticket/create] route_failed", { projectId: req.params.id, code: "TICKET_CREATE_INTERNAL_ERROR", error: error?.message || "unknown" });
     return res.status(502).json({ ok: false, status: "error", code: "TICKET_CREATE_INTERNAL_ERROR", error: "Discord ticket service is unavailable." });
   }
-});
+}
+
+router.post("/:id/ticket", (req, res) => handleProjectTicket(req, res));
+router.post("/:id/ticket/link", (req, res) => handleProjectTicket(req, res, { linkExistingTicketOnly: true }));
 
 // ── PATCH /api/projects/:id/cancel ────────────────────────────────────────────
 router.patch("/:id/cancel", async (req, res) => {

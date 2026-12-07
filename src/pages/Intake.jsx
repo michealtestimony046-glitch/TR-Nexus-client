@@ -381,10 +381,10 @@ setSubmitError(
       try {
         sentToTicketService = true;
         console.info("[ticket/link]", { event: "service_request", ticketParamCaptured: "yes", savedOnProject: projectResult.project.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes" });
-        const response = await fetch(`${apiBase}/api/projects/${encodeURIComponent(projectResult.project.id)}/ticket`, {
+        const response = await fetch(`${apiBase}/api/projects/${encodeURIComponent(projectResult.project.id)}/ticket/link`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.token}` },
-          body: JSON.stringify({ postProjectSummary: true }),
+          body: JSON.stringify({}),
         });
         linkResult = await response.json();
         setDiscordState({ ...linkResult, loading: false });
