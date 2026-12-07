@@ -4,6 +4,8 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import InstallPrompt from "./InstallPrompt.jsx";
 import ChatModal from "./ChatModal.jsx";
+import ChristmasPromoBanner from "./ChristmasPromoBanner.jsx";
+import ChristmasTheme, { ChristmasBrandMark } from "./ChristmasTheme.jsx";
 
 const Icon = {
   home: (
@@ -57,9 +59,7 @@ const TABS_LOGGED_IN = [
 function Brand() {
   return (
     <Link to="/" className="brand">
-      <span className="brand-mark">
-        <img src="/logo.png" alt="T/R Agency" />
-      </span>
+      <ChristmasBrandMark />
       <span className="brand-text">
         T<span className="slash">/</span>R Agency
       </span>
@@ -189,6 +189,8 @@ export default function AppShell({ children }) {
 
   return (
     <div className="shell">
+      <ChristmasPromoBanner />
+      <ChristmasTheme />
       {!isHome && (
         <nav className="nav">
           <div className="container nav-inner">

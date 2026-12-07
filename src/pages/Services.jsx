@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { SERVICES } from "../services.js";
 import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
+import ChristmasPackageTag from "../components/ChristmasPackageTag.jsx";
 
 function ServiceDrawer({ service, onClose, onProceed }) {
   useEffect(() => {
@@ -109,6 +110,7 @@ export default function Services() {
                   <div className="price-row">
                     <span className="price">{s.price}</span>
                   </div>
+                  <ChristmasPackageTag />
                   <button
                     className="svc-cta"
                     onClick={() => setActive(s.id)}
