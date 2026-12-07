@@ -666,6 +666,7 @@ export default function Portal() {
   }
 
   const active = projects[selected] || null;
+  const hasPendingWhopCheckout = active?.payment?.status === "pending" && active?.payment?.method === "whop";
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   async function handleCancel() {
@@ -866,7 +867,7 @@ export default function Portal() {
                     </div>
 
                     {/* ── Checkout button ── */}
-                    {active.status === "in-analysis" && !active.payment && (
+                    {active.status === "in-analysis" && (!active.payment || hasPendingWhopCheckout) && (
                       <div style={{ marginTop: 20 }}>
                         <button
                           onClick={() => navigate(`/checkout/${active.id}`)}
@@ -886,13 +887,13 @@ export default function Portal() {
                             e.currentTarget.style.transform = "translateY(0)";
                           }}
                         >
-                          💰 Proceed to Checkout
+                          💰 {hasPendingWhopCheckout ? "Continue to Checkout" : "Proceed to Checkout"}
                         </button>
                       </div>
                     )}
 
                     {/* ── Payment pending notice ── */}
-                    {active.payment?.status === "pending" && (
+                    {active.payment?.status === "pending" && !hasPendingWhopCheckout && (
                       <div style={{
                         marginTop: 20, padding: "14px 16px", borderRadius: 8,
                         border: "1px solid #38bdf844", background: "#38bdf811",
