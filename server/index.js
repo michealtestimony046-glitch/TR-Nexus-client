@@ -14,6 +14,10 @@ const app = express();
 const isProd = process.env.NODE_ENV === "production";
 const PORT = process.env.PORT || (isProd ? 5000 : 3001);
 
+// Render terminates TLS at its proxy. Trusting the first proxy lets Express
+// issue Secure cookies correctly when the public request arrived over HTTPS.
+if (isProd) app.set("trust proxy", 1);
+
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const FRONTEND_ORIGIN = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.trim().replace(/\/$/, "")
@@ -123,6 +127,7 @@ app.use(
     cookie: {
       secure: isProd,
       httpOnly: true,
+      sameSite: isProd ? "none" : "lax",
       maxAge: 10 * 60 * 1000,
     },
   })

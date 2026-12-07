@@ -66,10 +66,18 @@ async function createDiscordTicket(projectId) {
   return res.json();
 }
 
-async function startDiscordConnect() {
+async function startDiscordConnect(returnTo = "/portal") {
   const s = getSession();
   if (!s?.token) return { ok: false, error: "Your session has expired." };
-  const res = await fetch(`${apiBase}/api/auth/discord/start`, { headers: { Authorization: `Bearer ${s.token}`, Accept: "application/json" } });
+  const query = new URLSearchParams({ return_to: returnTo });
+  const res = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${s.token}`, Accept: "application/json" } });
+  return res.json();
+}
+
+async function fetchDiscordStatus() {
+  const s = getSession();
+  if (!s?.token) return { ok: false };
+  const res = await fetch(`${apiBase}/api/auth/discord/status`, { credentials: "include", headers: { Authorization: `Bearer ${s.token}` } });
   return res.json();
 }
 
@@ -469,11 +477,14 @@ export default function Portal() {
   const [unreadCount,       setUnreadCount      ] = useState(0);
   const [ticketState,       setTicketState      ] = useState({});
   const [discordConnected,   setDiscordConnected  ] = useState(Boolean(session?.discordUserId));
+  const [discordUsername,    setDiscordUsername   ] = useState(session?.discordUsername || "");
+  const [discordPrompt,      setDiscordPrompt     ] = useState(null);
   const [discordNotice,      setDiscordNotice     ] = useState("");
 
   // Guard so the auto-open-from-intake effect only ever fires ONCE per visit,
   // even though `projects` gets a new array reference every 10s from polling.
   const autoOpenedRef = useRef(false);
+  const discordContinuationRef = useRef("");
 
   // ── Initial load ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -560,19 +571,66 @@ export default function Portal() {
     return () => clearInterval(interval);
   }, [selected, projects, session]);
 
-if (!session) {
-    navigate("/login", { replace: true });
-    return null;
-}
-
-  const active = projects[selected] || null;
+  useEffect(() => {
+    if (!session) return;
+    fetchDiscordStatus().then((result) => {
+      if (result?.ok) {
+        setDiscordConnected(Boolean(result.connected));
+        setDiscordUsername(result.username || "");
+      }
+    }).catch((error) => console.error("[Portal] Discord status refresh failed:", error));
+  }, [session]);
 
   useEffect(() => {
-    const status = new URLSearchParams(location.search).get("discord");
-    if (status === "connected") { setDiscordConnected(true); setDiscordNotice("Discord connected."); }
-    if (status === "failed") setDiscordNotice("Discord could not be connected. Please try again.");
-    if (status) navigate(location.pathname, { replace: true });
-  }, [location.search, location.pathname, navigate]);
+    const params = new URLSearchParams(location.search);
+    const status = params.get("discord");
+    if (!status) return;
+
+    if (status === "failed") {
+      setDiscordNotice("Discord could not be connected. Please try again.");
+      navigate(location.pathname, { replace: true });
+      return;
+    }
+    if (status !== "connected") return;
+
+    const projectId = params.get("project_id") || "";
+    const action = params.get("discord_action") || "";
+    const continuationKey = `${status}:${action}:${projectId}`;
+    if (discordContinuationRef.current === continuationKey) return;
+    if (projectId && loading) return;
+    discordContinuationRef.current = continuationKey;
+
+    fetchDiscordStatus().then(async (result) => {
+      if (!result?.ok || !result.connected) {
+        setDiscordNotice("Discord was approved, but the connection could not be confirmed. Please try again.");
+        return;
+      }
+      setDiscordConnected(true);
+      setDiscordUsername(result.username || "");
+      setDiscordNotice(`Discord connected as ${result.username || "your account"}.`);
+      setDiscordPrompt(null);
+      if (action === "chat" && projectId) {
+        const project = projects.find((item) => item.id === projectId);
+        if (project) {
+          setSelected(projects.findIndex((item) => item.id === projectId));
+          await handleDiscordTicket(project, true);
+        } else {
+          setDiscordNotice("Discord connected, but that project could not be found.");
+        }
+      }
+      navigate(location.pathname, { replace: true });
+    }).catch((error) => {
+      console.error("[Portal] Discord callback status refresh failed:", error);
+      setDiscordNotice("Discord was approved, but the connection could not be confirmed. Please try again.");
+    });
+  }, [location.search, location.pathname, loading, projects, navigate]);
+
+  if (!session) {
+    navigate("/login", { replace: true });
+    return null;
+  }
+
+  const active = projects[selected] || null;
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   async function handleCancel() {
@@ -599,7 +657,10 @@ if (!session) {
   async function handleDiscordConnect() {
     setDiscordNotice("");
     try {
-      const result = await startDiscordConnect();
+      const returnTo = discordPrompt?.id
+        ? `/portal?discord_action=chat&project_id=${encodeURIComponent(discordPrompt.id)}`
+        : "/portal";
+      const result = await startDiscordConnect(returnTo);
       if (result?.url) window.location.assign(result.url);
       else setDiscordNotice(result?.error || "Discord linking is unavailable.");
     } catch { setDiscordNotice("Discord linking is unavailable right now."); }
@@ -607,16 +668,28 @@ if (!session) {
 
   async function handleDiscordDisconnect() {
     const result = await disconnectDiscord();
-    if (result?.ok) { setDiscordConnected(false); setDiscordNotice("Discord disconnected."); }
+    if (result?.ok) { setDiscordConnected(false); setDiscordUsername(""); setDiscordNotice("Discord disconnected."); }
     else setDiscordNotice(result?.error || "Unable to disconnect Discord.");
   }
 
-  async function handleDiscordTicket(project) {
+  async function handleDiscordTicket(project, forceConnected = false) {
+    if (!forceConnected && !discordConnected) {
+      setDiscordPrompt(project);
+      return;
+    }
     setTicketState((prev) => ({ ...prev, [project.id]: { loading: true } }));
-    const result = await createDiscordTicket(project.id);
-    if (result?.url) window.open(result.url, "_blank", "noopener");
-    setTicketState((prev) => ({ ...prev, [project.id]: { ...result, loading: false } }));
-    if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? { ...p, discord_ticket_channel_id: result.channelId } : p));
+    try {
+      const result = await createDiscordTicket(project.id);
+      if (result?.url) {
+        if (forceConnected) window.location.assign(result.url);
+        else window.open(result.url, "_blank", "noopener");
+      }
+      setTicketState((prev) => ({ ...prev, [project.id]: { ...result, loading: false } }));
+      if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? { ...p, discord_ticket_channel_id: result.channelId } : p));
+    } catch (error) {
+      console.error("[Portal] Discord ticket failed:", error);
+      setTicketState((prev) => ({ ...prev, [project.id]: { loading: false, error: "Discord ticket service is unavailable." } }));
+    }
   }
 
   async function handleFeedbackSubmit(rating, comment) {
@@ -649,6 +722,7 @@ if (!session) {
               <button className="btn btn-ghost btn-sm" onClick={discordConnected ? handleDiscordDisconnect : handleDiscordConnect}>
                 {discordConnected ? "Disconnect Discord" : "Connect Discord"}
               </button>
+              {discordConnected && discordUsername && <span style={{ color: "#4ade80", fontSize: 10 }}>Discord connected as {discordUsername}</span>}
               <span style={{ color: "#8899aa", fontSize: 10, maxWidth: 240, textAlign: "right" }}>We only use this to open your private support chat. We can't see your messages or DMs.</span>
             </div>
             <button className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate("/login"); }}>
@@ -673,7 +747,7 @@ if (!session) {
             </div>
             <h3>No Active Projects</h3>
             <p>You haven't submitted a project intake yet.</p>
-            <Link className="btn btn-primary" to="/intake">
+            <Link className="btn btn-primary" to="/services">
               Initialize First Project
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M5 12h14M13 5l7 7-7 7"/>
@@ -725,11 +799,24 @@ if (!session) {
                     <TrustBlock />
 
                     <div style={{ marginTop: 20, padding: "14px 16px", borderRadius: 8, border: "1px solid #5865f244", background: "#5865f211" }}>
-                      <div style={{ color: "#c4b5fd", fontWeight: 800, fontSize: 13 }}>Chat in Discord</div>
-                      <div style={{ color: "#aab4c4", fontSize: 12, margin: "6px 0 10px", lineHeight: 1.45 }}>Open a private support channel for this project.</div>
-                      <button className="btn btn-outline" onClick={() => handleDiscordTicket(active)} disabled={ticketState[active.id]?.loading}>
-                        {ticketState[active.id]?.loading ? "Opening…" : "Chat in Discord"}
-                      </button>
+                      <div style={{ color: "#c4b5fd", fontWeight: 800, fontSize: 13 }}>Choose your support chat</div>
+                      <div style={{ color: "#aab4c4", fontSize: 12, margin: "6px 0 10px", lineHeight: 1.45 }}>Continue in a private Discord channel or use the portal chat.</div>
+                      {discordPrompt?.id === active.id ? (
+                        <div style={{ padding: "10px 12px", borderRadius: 7, background: "#ffffff08", border: "1px solid #ffffff12" }}>
+                          <div style={{ color: "#fff", fontSize: 12, lineHeight: 1.5, marginBottom: 10 }}>Connect Discord to open your private support chat. We only use this to open your chat. We can't see your messages or DMs.</div>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            <button className="btn btn-outline" onClick={handleDiscordConnect}>Connect Discord</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { setDiscordPrompt(null); setShowChatModal(true); }}>Skip, use Portal chat instead</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          <button className="btn btn-outline" onClick={() => handleDiscordTicket(active)} disabled={ticketState[active.id]?.loading}>
+                            {ticketState[active.id]?.loading ? "Opening…" : "Chat in Discord"}
+                          </button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => setShowChatModal(true)}>Chat in Portal</button>
+                        </div>
+                      )}
                       {ticketState[active.id]?.status === "needs_join" && <div style={{ marginTop: 10, color: "#ffaa00", fontSize: 12 }}>
                         Join our server first. <a href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noreferrer">Join Discord</a>
                         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => handleDiscordTicket(active)}>I've joined, continue</button>

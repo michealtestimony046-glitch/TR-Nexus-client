@@ -97,6 +97,17 @@ async function saveProject(payload, token) {
   }
 }
 
+async function getDiscordStatus(token) {
+  const response = await fetch(`${apiBase}/api/auth/discord/status`, { credentials: "include", headers: { Authorization: `Bearer ${token}` } });
+  return response.json();
+}
+
+async function startDiscordConnect(token, returnTo) {
+  const query = new URLSearchParams({ return_to: returnTo });
+  const response = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+  return response.json();
+}
+
 function CalendlyModal({ onClose }) {
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -144,7 +155,7 @@ function CalendlyModal({ onClose }) {
   );
 }
 
-function InitializedScreen({ projectId, onDiscord, onPortal, discordState, onRetryDiscord }) {
+function InitializedScreen({ projectId, onDiscord, onConnectDiscord, onPortal, discordState, onRetryDiscord }) {
   return (
     <div className="initialized-screen">
       <div className="init-icon">
@@ -165,16 +176,26 @@ function InitializedScreen({ projectId, onDiscord, onPortal, discordState, onRet
         <div className="init-step done"><span>✓</span> Team notification sent</div>
         <div className="init-step done"><span>✓</span> Portal updated</div>
       </div>
-      <div className="init-button-group">
-        <button className="btn btn-primary" onClick={onPortal}>
-          💬 Chat in Portal
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-        </button>
-        <button className="btn btn-outline" onClick={onDiscord} disabled={discordState?.loading}>
-          {discordState?.loading ? "Opening Discord…" : "Chat in Discord"}
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-        </button>
-      </div>
+      {discordState?.needs_connect ? (
+        <div style={{ margin: "18px auto", maxWidth: 420, padding: "14px 16px", borderRadius: 9, background: "#ffffff08", border: "1px solid #ffffff12", textAlign: "left" }}>
+          <div style={{ color: "#fff", fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>Connect Discord to open your private support chat. We only use this to open your chat. We can't see your messages or DMs.</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn btn-outline" onClick={onConnectDiscord}>Connect Discord</button>
+            <button className="btn btn-ghost btn-sm" onClick={onPortal}>Skip, use Portal chat instead</button>
+          </div>
+        </div>
+      ) : (
+        <div className="init-button-group">
+          <button className="btn btn-primary" onClick={onPortal}>
+            💬 Chat in Portal
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </button>
+          <button className="btn btn-outline" onClick={onDiscord} disabled={discordState?.loading}>
+            {discordState?.loading ? "Opening Discord…" : "Chat in Discord"}
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      )}
       {discordState?.status === "needs_join" && <p className="init-note" style={{ color: "#ffaa00" }}>
         Join our server first: <a href={import.meta.env.VITE_DISCORD_INVITE_URL || DISCORD_URL} target="_blank" rel="noreferrer">Join Discord</a>. <button className="btn btn-ghost btn-sm" onClick={onRetryDiscord}>I've joined, continue</button>
       </p>}
@@ -205,6 +226,13 @@ export default function Intake() {
   const [projectId, setProjectId] = useState("");
   const [calendlyOpen, setCalendlyOpen] = useState(false);
   const [discordState, setDiscordState] = useState({});
+  const [discordConnected, setDiscordConnected] = useState(false);
+
+  useEffect(() => {
+    const s = getSession();
+    if (!s?.token) return;
+    getDiscordStatus(s.token).then((result) => setDiscordConnected(Boolean(result.connected))).catch(() => {});
+  }, [session]);
 
   if (!session) {
     return (
@@ -240,6 +268,7 @@ export default function Intake() {
             projectId={projectId}
             discordState={discordState}
             onDiscord={openDiscordTicket}
+            onConnectDiscord={connectDiscord}
             onRetryDiscord={openDiscordTicket}
             onPortal={() => navigate("/portal", { state: { openChat: true, projectId: projectId } })}
           />
@@ -251,6 +280,10 @@ export default function Intake() {
   async function openDiscordTicket() {
     const s = getSession();
     if (!s?.token) return;
+    if (!discordConnected) {
+      setDiscordState({ needs_connect: true });
+      return;
+    }
     setDiscordState({ loading: true });
     try {
       const response = await fetch(`${apiBase}/api/projects/${projectId}/ticket`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } });
@@ -258,6 +291,18 @@ export default function Intake() {
       if (result.url) window.open(result.url, "_blank", "noopener");
       setDiscordState({ ...result, loading: false });
     } catch (error) { setDiscordState({ loading: false, error: error.message }); }
+  }
+
+  async function connectDiscord() {
+    const s = getSession();
+    if (!s?.token) return;
+    setDiscordState({ loading: true });
+    try {
+      const returnTo = `/portal?discord_action=chat&project_id=${encodeURIComponent(projectId)}`;
+      const result = await startDiscordConnect(s.token, returnTo);
+      if (result?.url) window.location.assign(result.url);
+      else setDiscordState({ error: result?.error || "Discord linking is unavailable." });
+    } catch (error) { setDiscordState({ error: error.message }); }
   }
 
   async function handleSubmit(e) {

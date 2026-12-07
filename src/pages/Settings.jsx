@@ -1,21 +1,30 @@
 import React, { useEffect, useState } from "react";
-import { Navigate, Link, useNavigate } from "react-router-dom";
+import { Navigate, Link, useNavigate, useLocation } from "react-router-dom";
 import { getSession, apiBase } from "../auth.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Settings() {
   const { session } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(false);
+  const [username, setUsername] = useState("");
 
   useEffect(() => {
     if (!session) return;
     const current = getSession();
-    fetch(`${apiBase}/api/auth/discord/status`, { headers: { Authorization: `Bearer ${current.token}` } })
-      .then((response) => response.json()).then((result) => setLinked(Boolean(result.connected))).catch(() => {});
+    fetch(`${apiBase}/api/auth/discord/status`, { credentials: "include", headers: { Authorization: `Bearer ${current.token}` } })
+      .then((response) => response.json()).then((result) => { setLinked(Boolean(result.connected)); setUsername(result.username || ""); }).catch(() => {});
   }, [session]);
+
+  useEffect(() => {
+    const status = new URLSearchParams(location.search).get("discord");
+    if (status === "connected") setMessage("Discord connected. Refreshing account status…");
+    if (status === "failed") setMessage("Discord could not be connected. Please try again.");
+    if (status) navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, navigate]);
 
   if (!session) return <Navigate to="/login?next=/settings" replace />;
 
@@ -23,7 +32,8 @@ export default function Settings() {
     setBusy(true); setMessage("");
     try {
       const current = getSession();
-      const response = await fetch(`${apiBase}/api/auth/discord/start`, { headers: { Authorization: `Bearer ${current.token}`, Accept: "application/json" } });
+      const query = new URLSearchParams({ return_to: "/settings" });
+      const response = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${current.token}`, Accept: "application/json" } });
       const result = await response.json();
       if (result.url) window.location.assign(result.url); else setMessage(result.error || "Discord linking is unavailable.");
     } catch { setMessage("Discord linking is unavailable right now."); }
@@ -33,9 +43,9 @@ export default function Settings() {
   async function disconnect() {
     setBusy(true); setMessage("");
     const current = getSession();
-    const response = await fetch(`${apiBase}/api/auth/discord`, { method: "DELETE", headers: { Authorization: `Bearer ${current.token}` } });
+    const response = await fetch(`${apiBase}/api/auth/discord`, { method: "DELETE", credentials: "include", headers: { Authorization: `Bearer ${current.token}` } });
     const result = await response.json();
-    if (result.ok) setLinked(false);
+    if (result.ok) { setLinked(false); setUsername(""); }
     setMessage(result.ok ? "Discord disconnected." : (result.error || "Unable to disconnect Discord."));
     setBusy(false);
   }
@@ -49,7 +59,8 @@ export default function Settings() {
           <h3 style={{ marginTop: 0 }}>Discord support chat</h3>
           <p style={{ color: "#8899aa", lineHeight: 1.55 }}>Connect Discord to let us open your private project support channel.</p>
           <p style={{ color: "#8899aa", fontSize: 12 }}>We only use this to open your private support chat. We can't see your messages or DMs.</p>
-          {message && <p style={{ color: message.includes("disconnected") ? "#4ade80" : "#ff6b6b", fontSize: 13 }}>{message}</p>}
+          {linked && username && <p style={{ color: "#4ade80", fontSize: 13 }}>Discord connected as {username}</p>}
+          {message && <p style={{ color: message.includes("connected") || message.includes("disconnected") ? "#4ade80" : "#ff6b6b", fontSize: 13 }}>{message}</p>}
           <button className="btn btn-outline" disabled={busy} onClick={linked ? disconnect : connect}>
             {busy ? "Working…" : linked ? "Disconnect Discord" : "Connect Discord"}
           </button>
