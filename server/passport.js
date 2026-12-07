@@ -14,25 +14,18 @@ passport.deserializeUser((user, done) => done(null, user));
 
 // ── Shared helper: find or create account for OAuth user ─────────────────────
 async function upsertOAuthAccount(email, name) {
-  console.log("[upsertOAuthAccount] called with:", { email, name });
-
   let account = await findAccount(email);
-  console.log("[upsertOAuthAccount] findAccount result:", account);
 
   if (!account) {
-    console.log("[upsertOAuthAccount] no account found — creating new one");
     await createAccount({
       name,
       email,
       passwordHash: hashPassword(crypto.randomBytes(32).toString("hex")),
     });
     account = await findAccount(email);
-    console.log("[upsertOAuthAccount] after createAccount, findAccount result:", account);
   }
 
-  const result = { email, name: account?.name || name };
-  console.log("[upsertOAuthAccount] returning:", result);
-  return result;
+  return { email, name: account?.name || name };
 }
 
 // ── GitHub Strategy ───────────────────────────────────────────────────────────

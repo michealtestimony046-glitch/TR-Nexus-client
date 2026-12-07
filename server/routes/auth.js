@@ -40,7 +40,7 @@ router.post("/signup", async (req, res) => {
       name, email, passwordHash: hashPassword(password), code,
     });
 
-    console.log(`[signup] Sending verification code to ${email}`);
+    console.log("[signup] Sending verification code");
 
     try {
       await sendVerificationEmail(email, code);
@@ -135,7 +135,7 @@ router.post("/forgot", async (req, res) => {
 
     try {
       await sendResetEmail(email, code);
-      console.log(`[forgot] Password reset email sent to ${email}`);
+      console.log("[forgot] Password reset email sent");
     } catch (err) {
       console.error("[forgot] Failed sending reset email");
       console.error(err);
@@ -172,7 +172,7 @@ router.post("/reset", async (req, res) => {
     if (!pending) return res.json({ ok: false, error: "Invalid or expired reset code." });
 
     await updatePasswordHash(email, hashPassword(newPassword));
-    console.log(`[reset] Password successfully changed for ${email}`);
+    console.log("[reset] Password successfully changed");
 
     return res.json({ ok: true });
 
@@ -255,29 +255,35 @@ function discordStateSecret() {
 }
 
 function base64Url(value) {
-  return Buffer.from(value).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return Buffer.from(value).toString("base64url");
 }
 
 function fromBase64Url(value) {
-  return Buffer.from(String(value).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+  return Buffer.from(String(value), "base64url").toString("utf8");
 }
 
-function signDiscordState(payload) {
+export function signDiscordState(payload) {
   const secret = discordStateSecret();
-  if (!secret) throw new Error("Discord state secret is not configured");
+  if (!secret) throw new Error("secret_missing");
   const encoded = base64Url(JSON.stringify(payload));
   const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
   return `${encoded}.${signature}`;
 }
 
-function verifyDiscordState(token) {
-  const [encoded, signature] = String(token || "").split(".");
-  if (!encoded || !signature || !discordStateSecret()) throw new Error("state_invalid");
+export function verifyDiscordState(token) {
+  const raw = String(token || "");
+  if (!raw) throw new Error("missing_token");
+  const parts = raw.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) throw new Error("malformed_token");
+  const [encoded, signature] = parts;
+  if (!discordStateSecret()) throw new Error("secret_missing");
+  if (!/^[A-Za-z0-9_-]+$/.test(encoded) || !/^[A-Za-z0-9_-]+$/.test(signature)) throw new Error("malformed_token");
   const expected = crypto.createHmac("sha256", discordStateSecret()).update(encoded).digest("base64url");
-  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) throw new Error("state_invalid");
-  const payload = JSON.parse(fromBase64Url(encoded));
-  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) throw new Error("state_expired");
-  if (!payload.user_id || !payload.nonce || !payload.return_path) throw new Error("state_invalid");
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature, "ascii"), Buffer.from(expected, "ascii"))) throw new Error("bad_signature");
+  let payload;
+  try { payload = JSON.parse(fromBase64Url(encoded)); } catch { throw new Error("malformed_token"); }
+  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) throw new Error("expired");
+  if (!payload.user_id || !payload.nonce || !payload.return_path) throw new Error("malformed_token");
   return payload;
 }
 
@@ -287,7 +293,7 @@ function unsignedDiscordReturnPath(token) {
 
 function discordFailureReason(error, fallback = "callback_failed") {
   const code = String(error?.message || "");
-  const allowed = new Set(["state_invalid", "state_expired", "handoff_invalid", "code_missing", "code_exchange", "identity_fetch", "identity_save"]);
+  const allowed = new Set(["missing_token", "malformed_token", "bad_signature", "expired", "secret_missing", "handoff_invalid", "code_missing", "code_exchange", "identity_fetch", "identity_save"]);
   return allowed.has(code) ? code : fallback;
 }
 
@@ -310,8 +316,9 @@ router.get("/discord/start", async (req, res) => {
     handoff = verifyDiscordState(req.query.handoff);
     if (handoff.type !== "discord_start") throw new Error("handoff_invalid");
   } catch (error) {
-    console.warn("[discord/start] handoff_verification_failed", { reason: error?.message || "handoff_invalid", returnPath });
-    return res.redirect(discordRedirect(returnPath, "failed") + "&reason=unauthorized");
+    const reason = discordFailureReason(error, "malformed_token");
+    console.warn("[discord/start] handoff_verification_failed", { reason, tokenLength: String(req.query.handoff || "").length, returnPath });
+    return res.redirect(discordRedirect(returnPath, "failed") + `&reason=${reason}`);
   }
   const stateReturnPath = safeDiscordReturnPath(handoff.return_path);
   const clientId = process.env.DISCORD_CLIENT_ID;
@@ -329,7 +336,7 @@ router.get("/discord/start", async (req, res) => {
       nonce: crypto.randomBytes(16).toString("hex"),
       exp: Math.floor(Date.now() / 1000) + DISCORD_STATE_TTL_SECONDS,
     });
-    console.info("[discord/start] signed_state_created", { returnPath: stateReturnPath, projectId, userId: handoff.user_id });
+    console.info("[discord/start] signed_state_created", { returnPath: stateReturnPath, projectId });
     const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "identify", state });
     return res.redirect(`https://discord.com/oauth2/authorize?${query}`);
   } catch (error) {
@@ -357,7 +364,7 @@ router.get("/discord/start-token", async (req, res) => {
       nonce: crypto.randomBytes(16).toString("hex"),
       exp: Math.floor(Date.now() / 1000) + 60,
     });
-    console.info("[discord/start] start_handoff_created", { returnPath, projectId: projectId || null, userId: user.email });
+    console.info("[discord/start] start_handoff_created", { returnPath, projectId: projectId || null });
     return res.json({ ok: true, handoff });
   } catch (error) {
     console.error("[discord/start] start_handoff_failed", { message: error?.message || "unknown", returnPath });
@@ -400,7 +407,7 @@ router.get("/discord/callback", async (req, res) => {
     const discordUser = await userResponse.json();
     const saved = await updateDiscordIdentity(email, discordUser.id, discordUser.username || discordUser.global_name || null);
     if (!saved) throw new Error("identity_save");
-    console.info("[discord/callback] identity_saved", { userId: email, discordUserId: discordUser.id, username: discordUser.username || discordUser.global_name || null, returnPath: signedState.return_path, projectId: signedState.project_id || null });
+    console.info("[discord/callback] identity_saved", { discordUserId: discordUser.id, returnPath: signedState.return_path, projectId: signedState.project_id || null });
     return res.redirect(redirect("connected"));
   } catch (error) {
     const reason = discordFailureReason(error);

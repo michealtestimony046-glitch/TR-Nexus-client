@@ -2,14 +2,11 @@ import express from "express";
 import cors from "cors";
 import session from "express-session";
 import MemoryStore from "memorystore";
-import path from "path";
-import { fileURLToPath } from "url";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import whopRoutes from "./routes/whop.js";
 import passportInstance from "./passport.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
 const PORT = process.env.PORT || (isProd ? 5000 : 3001);
@@ -180,23 +177,6 @@ app.use((err, _req, res, _next) => {
   }
   res.status(500).json({ ok: false, error: isProd ? "Internal server error." : err.message });
 });
-
-// ── Serve frontend in production ──────────────────────────────────────────────
-if (isProd) {
-  const DIST = path.join(__dirname, "../dist");
-  app.use((req, res, next) => {
-    if (/\/(sw\.js|index\.html|manifest\.webmanifest)$/.test(req.path)) {
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-      res.setHeader("Pragma", "no-cache");
-    }
-    next();
-  });
-  app.use(express.static(DIST, { maxAge: "1d", etag: true }));
-  app.use((_req, res) => {
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-    res.sendFile(path.join(DIST, "index.html"));
-  });
-}
 
 // ── Keep-alive self-ping ──────────────────────────────────────────────────────
 function startKeepAlive() {
