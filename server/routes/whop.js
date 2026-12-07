@@ -8,7 +8,7 @@ import {
   getProjectsByEmail,
   recordWhopPayment,
 } from "../store.js";
-import { advertisedPrice, getWhopPlanId, moneyValue, verifyWhopWebhook, WHOP_COMPANY_ID } from "../whop.js";
+import { advertisedPrice, createWhopClient, getWhopPlanId, moneyValue, verifyWhopWebhook, WHOP_COMPANY_ID } from "../whop.js";
 import { notifyTicket } from "../discordTicket.js";
 
 const router = Router();
@@ -142,9 +142,10 @@ export async function processWhopEvent(event, deps = {}) {
 
     const money = moneyValue(payment.total ?? payment.final_amount ?? payment.amount, payment.currency);
     const subtotal = moneyValue(payment.subtotal, payment.currency);
-    const listPrice = advertisedPrice(project);
+    const statedListPrice = Number(payment.list_price);
+    const listPrice = Number.isFinite(statedListPrice) && statedListPrice >= 0 ? statedListPrice : advertisedPrice(project);
     const paidAmount = money.amount == null ? null : Number(money.amount);
-    const validAmount = Number.isFinite(paidAmount) && paidAmount >= 0 && listPrice !== null && paidAmount <= listPrice && money.currency === "USD";
+    const validAmount = Number.isFinite(paidAmount) && paidAmount >= 0 && listPrice !== null && money.currency === "USD";
     if (!validAmount) {
       await alert("Needs manual review", `Whop payment matched to project ${project.id}, but the amount needs review.\nList price: ${listPrice == null ? "—" : `$${listPrice} USD`}\nPaid amount: ${money.amount ?? "unknown"} ${money.currency || "unknown"}\n${paymentDetails(payment, eventId)}`, 0xff4444);
       await complete(eventId, paymentId, event.type);
@@ -178,6 +179,147 @@ export async function processWhopEvent(event, deps = {}) {
     await complete(eventId, paymentId, event.type);
     return saved;
   } catch (error) { await release(eventId).catch(() => {}); throw error; }
+}
+
+function checkoutRef(payment = {}) {
+  return payment.whop_checkout_configuration_id || payment.whop_checkout_session_id || "";
+}
+
+function pageData(page) {
+  return Array.isArray(page?.data) ? page.data : Array.isArray(page) ? page : [];
+}
+
+function safeVerifyLog(projectId, checkoutId, values = {}) {
+  console.info("[whop/verify]", { projectId, checkoutId, ...values });
+}
+
+export async function verifyProjectWhopPayment(project, deps = {}) {
+  const checkoutId = checkoutRef(project?.payment);
+  if (!project || project.payment?.status === "paid" || !checkoutId) return { ok: true, verified: false, project };
+
+  const findPlan = deps.getWhopPlanId || getWhopPlanId;
+  const findProject = deps.getProjectById || getProjectById;
+  const makeClient = deps.createWhopClient || createWhopClient;
+  const processEvent = deps.processWhopEvent || processWhopEvent;
+  const expectedPlan = findPlan(project.service);
+  if (!expectedPlan) {
+    safeVerifyLog(project.id, checkoutId, { result: "skipped", reason: "plan_not_configured" });
+    return { ok: false, verified: false, project };
+  }
+
+  try {
+    const client = makeClient();
+    const configuration = await client.checkoutConfigurations.retrieve({ id: checkoutId });
+    const configurationPlan = configuration?.plan?.id || null;
+    const metadataProjectId = configuration?.metadata?.project_id || configuration?.metadata?.projectId || null;
+    if (configuration?.id !== checkoutId || (configurationPlan && configurationPlan !== expectedPlan) || (metadataProjectId && metadataProjectId !== project.id) || (WHOP_COMPANY_ID && configuration?.account_id && configuration.account_id !== WHOP_COMPANY_ID)) {
+      safeVerifyLog(project.id, checkoutId, { result: "rejected", configurationId: configuration?.id || null, planId: configurationPlan, metadataProjectId, accountId: configuration?.account_id || null });
+      return { ok: false, verified: false, project };
+    }
+
+    const createdAt = project.payment?.checkout_created_at || configuration.created_at;
+    const createdAfter = Number.isFinite(Date.parse(createdAt))
+      ? new Date(Date.parse(createdAt) - 60_000).toISOString()
+      : undefined;
+    let payments = [];
+    try {
+      const page = await client.payments.list({ plan_id: expectedPlan, ...(createdAfter ? { created_after: createdAfter } : {}), first: 100 });
+      payments = pageData(page);
+    } catch (error) {
+      safeVerifyLog(project.id, checkoutId, { result: "payment_lookup_failed", reason: safeWebhookReason(error) });
+    }
+    let payment = payments.find((candidate) => candidate?.checkout_configuration_id === checkoutId) || null;
+    let memberships = [];
+    try {
+      const page = await client.memberships.list({ plan_id: expectedPlan, ...(createdAfter ? { created_after: createdAfter } : {}), first: 100 });
+      memberships = pageData(page);
+    } catch (error) {
+      safeVerifyLog(project.id, checkoutId, { result: "membership_lookup_failed", reason: safeWebhookReason(error) });
+    }
+    const membership = memberships.find((candidate) => candidate?.checkout_configuration_id === checkoutId) || null;
+    const completedFreeOrder = !payment && membership?.status === "completed" && membership?.plan_id === expectedPlan;
+    if (!payment || payment.status !== "paid") {
+      if (!completedFreeOrder) {
+        safeVerifyLog(project.id, checkoutId, {
+          result: "pending",
+          configurationId: configuration?.id || null,
+          configurationPlan,
+          paymentId: payment?.id || null,
+          paymentStatus: payment?.status || null,
+          membershipId: membership?.id || null,
+          membershipStatus: membership?.status || null,
+        });
+        return { ok: true, verified: false, project };
+      }
+    }
+
+    const promoId = payment?.promo_code_id || membership?.promo_code_id || null;
+    let promoCode = null;
+    if (promoId) {
+      try {
+        const promo = await client.promoCodes.retrieve({ id: promoId });
+        promoCode = promo?.code || null;
+      } catch (error) {
+        safeVerifyLog(project.id, checkoutId, { result: "promo_lookup_failed", promoCodeId: promoId, reason: safeWebhookReason(error) });
+      }
+    }
+    const listPrice = advertisedPrice(project) ?? Number(configuration?.plan?.initial_price);
+    const safeListPrice = Number.isFinite(listPrice) && listPrice >= 0 ? listPrice : null;
+    const paymentId = payment?.id || `free_${checkoutId}`;
+    const total = completedFreeOrder ? { amount: 0, currency: "USD" } : payment.total;
+    const subtotal = completedFreeOrder
+      ? { amount: safeListPrice, currency: "USD" }
+      : payment.subtotal;
+    const normalizedPayment = {
+      ...(payment || {}),
+      id: paymentId,
+      plan_id: payment?.plan_id || expectedPlan,
+      checkout_configuration_id: checkoutId,
+      account_id: payment?.account_id || configuration?.account_id || null,
+      status: "paid",
+      total: total ?? (completedFreeOrder ? { amount: 0, currency: "USD" } : null),
+      subtotal: subtotal ?? (completedFreeOrder ? { amount: safeListPrice, currency: "USD" } : null),
+      currency: payment?.currency || "USD",
+      promo_code: promoCode ? { code: promoCode } : payment?.promo_code || null,
+      membership: membership ? { status: membership.status } : payment?.membership || null,
+      membership_status: membership?.status || payment?.membership_status || null,
+      payment_method_type: payment?.payment_method_type || payment?.payment_instrument?.payment_method_type || null,
+      card_brand: payment?.card_brand || payment?.payment_instrument?.card?.brand || null,
+      card_last4: payment?.card_last4 || payment?.payment_instrument?.card?.last4 || null,
+      card_exp_month: payment?.card_exp_month || payment?.payment_instrument?.card?.exp_month || null,
+      card_exp_year: payment?.card_exp_year || payment?.payment_instrument?.card?.exp_year || null,
+      paid_at: payment?.paid_at || membership?.updated_at || membership?.created_at || configuration.updated_at,
+      list_price: safeListPrice,
+      metadata: { ...(configuration?.metadata || {}), ...(payment?.metadata || {}), project_id: project.id },
+    };
+    safeVerifyLog(project.id, checkoutId, {
+      result: "complete",
+      configurationId: configuration?.id || null,
+      planId: normalizedPayment.plan_id,
+      paymentId,
+      paymentStatus: "paid",
+      amount: moneyValue(normalizedPayment.total, normalizedPayment.currency).amount,
+      currency: moneyValue(normalizedPayment.total, normalizedPayment.currency).currency,
+      membershipId: membership?.id || null,
+      membershipStatus: membership?.status || null,
+      promoCodeId: promoId,
+      promoCodeFound: Boolean(promoCode),
+      isFreeOrder: completedFreeOrder,
+    });
+
+    const saved = await processEvent({
+      id: `verify_${checkoutId}_${paymentId}`,
+      api_version: "v1",
+      type: "payment.succeeded",
+      timestamp: normalizedPayment.paid_at,
+      data: normalizedPayment,
+    });
+    const refreshed = saved?.project || await findProject(project.id) || project;
+    return { ok: true, verified: refreshed.payment?.status === "paid", project: refreshed, result: saved?.kind || null };
+  } catch (error) {
+    safeVerifyLog(project.id, checkoutId, { result: "verification_failed", reason: safeWebhookReason(error) });
+    return { ok: false, verified: false, project };
+  }
 }
 
 export function createWhopWebhookHandler({ verifyWebhook = verifyWhopWebhook, processEvent = processWhopEvent, secretConfigured = Boolean(process.env.WHOP_WEBHOOK_SECRET), failureAlert = sendDiscordAlert, logger = console } = {}) {

@@ -485,6 +485,7 @@ export default function Portal() {
   const [discordUsername,    setDiscordUsername   ] = useState(session?.discordUsername || "");
   const [discordPrompt,      setDiscordPrompt     ] = useState(null);
   const [discordNotice,      setDiscordNotice     ] = useState("");
+  const activeProjectId = projects[selected]?.id;
 
   // Guard so the auto-open-from-intake effect only ever fires ONCE per visit,
   // even though `projects` gets a new array reference every 10s from polling.
@@ -553,6 +554,34 @@ export default function Portal() {
 
     return () => clearInterval(interval);
   }, [session]);
+
+  // Opening a project verifies its saved Whop checkout server-side. Depend on
+  // its ID rather than the refreshed projects array to avoid repeat requests.
+  useEffect(() => {
+    if (!session?.token || !activeProjectId) return;
+    let cancelled = false;
+    fetch(`${apiBase}/api/projects/${activeProjectId}`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    }).then((response) => response.json()).then((data) => {
+      if (cancelled || !data.ok || !data.project) return;
+      setProjects((current) => {
+        const index = current.findIndex((project) => project.id === activeProjectId);
+        if (index < 0) return current;
+        const existing = current[index];
+        const verifiedPayment = data.project.payment || {};
+        const payment = { ...existing.payment, ...verifiedPayment };
+        if (existing.status === data.project.status &&
+            existing.payment?.status === payment.status &&
+            existing.payment?.amount_paid === payment.amount_paid &&
+            existing.payment?.discount_amount === payment.discount_amount &&
+            existing.payment?.promo_code === payment.promo_code) return current;
+        const next = [...current];
+        next[index] = { ...existing, status: data.project.status, payment };
+        return next;
+      });
+    }).catch((error) => console.warn("[Portal] Project payment verification failed:", error.message));
+    return () => { cancelled = true; };
+  }, [activeProjectId, session]);
 
   // ── Load messages when selected project changes ───────────────────────────
   useEffect(() => {
@@ -690,7 +719,11 @@ export default function Portal() {
         else window.open(result.url, "_blank", "noopener");
       }
       setTicketState((prev) => ({ ...prev, [project.id]: { ...result, loading: false } }));
-      if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? { ...p, discord_ticket_channel_id: result.channelId } : p));
+      if (result?.channelId) setProjects((prev) => prev.map((p) => p.id === project.id ? {
+        ...p,
+        discord_ticket_channel_id: result.channelId,
+        discord_ticket_url: result.url || p.discord_ticket_url,
+      } : p));
     } catch (error) {
       console.error("[Portal] Discord ticket failed:", error);
       setTicketState((prev) => ({ ...prev, [project.id]: { loading: false, status: "error", code: "TICKET_NETWORK_ERROR", error: error?.message || "Discord ticket service is unavailable." } }));

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { createWhopWebhookHandler, processWhopEvent } from "../routes/whop.js";
+import { createWhopWebhookHandler, processWhopEvent, verifyProjectWhopPayment } from "../routes/whop.js";
 
 const PLAN = "plan_KMB5Sl5p2PDCA";
 const SECRET = "whsec_test_only_secret";
@@ -203,6 +203,79 @@ test("discounted payment below list price is marked paid and records discount me
   assert.equal(deps.project.payment.discount_amount, 20);
   assert.equal(deps.project.payment.promo_code, "LAUNCH20");
   assert.ok(deps.alerts.some(([title, description]) => title.includes("payment confirmed") && description.includes("Amount paid: $29.00 USD")));
+});
+
+test("Whop API verification marks an exact zero-dollar payment paid and records discount and promo code", async () => {
+  const deps = makeDeps();
+  deps.project.payment = {
+    whop_checkout_configuration_id: "ch_test_free",
+    whop_checkout_session_id: "ch_test_free",
+    checkout_created_at: "2026-10-13T00:00:00.000Z",
+    list_price: 49,
+    status: "pending",
+  };
+  const verified = await verifyProjectWhopPayment(deps.project, {
+    getWhopPlanId: () => PLAN,
+    getProjectById: deps.getProjectById,
+    processWhopEvent: (event) => processWhopEvent(event, deps),
+    createWhopClient: () => ({
+      checkoutConfigurations: { retrieve: async ({ id }) => ({ id, account_id: "biz_test", plan: { id: PLAN }, metadata: { project_id: deps.project.id }, created_at: "2026-10-13T00:00:00.000Z" }) },
+      payments: { list: async () => ({ data: [{ id: "pay_free_test", plan_id: PLAN, checkout_configuration_id: "ch_test_free", status: "paid", total: { amount: 0, currency: "usd" }, subtotal: { amount: 49, currency: "usd" }, currency: "usd", promo_code_id: "promo_free", paid_at: "2026-10-13T00:05:00.000Z", metadata: { project_id: deps.project.id } }] }) },
+      memberships: { list: async () => ({ data: [] }) },
+      promoCodes: { retrieve: async ({ id }) => ({ id, code: "FREE100" }) },
+    }),
+  });
+
+  assert.equal(verified.verified, true);
+  assert.equal(deps.project.payment.status, "paid");
+  assert.equal(deps.project.payment.whop_payment_id, "pay_free_test");
+  assert.equal(deps.project.payment.amount_paid, 0);
+  assert.equal(deps.project.payment.list_price, 49);
+  assert.equal(deps.project.payment.discount_amount, 49);
+  assert.equal(deps.project.payment.promo_code, "FREE100");
+  assert.equal(deps.alerts.filter(([title]) => title.includes("payment confirmed")).length, 1);
+});
+
+test("Whop API verification accepts a completed free membership when no payment or webhook exists", async () => {
+  const deps = makeDeps();
+  deps.project.payment = { whop_checkout_configuration_id: "ch_membership_free", list_price: 49, status: "pending" };
+  const verified = await verifyProjectWhopPayment(deps.project, {
+    getWhopPlanId: () => PLAN,
+    getProjectById: deps.getProjectById,
+    processWhopEvent: (event) => processWhopEvent(event, deps),
+    createWhopClient: () => ({
+      checkoutConfigurations: { retrieve: async ({ id }) => ({ id, plan: { id: PLAN }, metadata: { project_id: deps.project.id }, created_at: "2026-10-13T00:00:00.000Z" }) },
+      payments: { list: async () => ({ data: [] }) },
+      memberships: { list: async () => ({ data: [{ id: "mem_free_test", plan_id: PLAN, checkout_configuration_id: "ch_membership_free", status: "completed", promo_code_id: "promo_free", created_at: "2026-10-13T00:05:00.000Z" }] }) },
+      promoCodes: { retrieve: async ({ id }) => ({ id, code: "FREE100" }) },
+    }),
+  });
+
+  assert.equal(verified.verified, true);
+  assert.equal(deps.project.payment.status, "paid");
+  assert.equal(deps.project.payment.whop_payment_id, "free_ch_membership_free");
+  assert.equal(deps.project.payment.amount_paid, 0);
+  assert.equal(deps.project.payment.discount_amount, 49);
+  assert.equal(deps.project.payment.promo_code, "FREE100");
+});
+
+test("Whop API verification leaves an incomplete checkout pending", async () => {
+  const deps = makeDeps();
+  deps.project.payment = { whop_checkout_configuration_id: "ch_still_pending", list_price: 49, status: "pending" };
+  const verified = await verifyProjectWhopPayment(deps.project, {
+    getWhopPlanId: () => PLAN,
+    getProjectById: deps.getProjectById,
+    processWhopEvent: (event) => processWhopEvent(event, deps),
+    createWhopClient: () => ({
+      checkoutConfigurations: { retrieve: async ({ id }) => ({ id, plan: { id: PLAN }, metadata: { project_id: deps.project.id } }) },
+      payments: { list: async () => ({ data: [{ id: "pay_pending_test", plan_id: PLAN, checkout_configuration_id: "ch_still_pending", status: "open" }] }) },
+      memberships: { list: async () => ({ data: [] }) },
+    }),
+  });
+
+  assert.equal(verified.verified, false);
+  assert.equal(deps.project.payment.status, "pending");
+  assert.equal(deps.alerts.length, 0);
 });
 
 test("bad signature is rejected without changing payment", async () => {

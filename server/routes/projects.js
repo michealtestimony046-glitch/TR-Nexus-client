@@ -24,8 +24,10 @@ import {
   getWhopPlanId,
   isWhopConfigured,
   getWhopEnvironment,
+  advertisedPrice,
 } from "../whop.js";
 import { createTicket, notifyTicket } from "../discordTicket.js";
+import { verifyProjectWhopPayment } from "./whop.js";
 import { NEW_PROJECT_SERVICES } from "../../src/services.js";
 
 const router = Router();
@@ -90,10 +92,14 @@ router.get("/:id", async (req, res, next) => {
     const user = await getUser(req);
     const admin = isAdmin(req);
     if (!user && !admin) return unauthorized(res);
-    const project = await getProjectById(req.params.id);
+    let project = await getProjectById(req.params.id);
     if (!project) return res.status(404).json({ ok: false, error: "Project not found." });
     if (!admin && project.email?.toLowerCase() !== user.email.toLowerCase()) {
       return res.status(404).json({ ok: false, error: "Project not found." });
+    }
+    if (project.payment?.status !== "paid" && (project.payment?.whop_checkout_configuration_id || project.payment?.whop_checkout_session_id)) {
+      const verification = await verifyProjectWhopPayment(project);
+      if (verification?.project) project = verification.project;
     }
     return res.json({
       ok: true,
@@ -102,6 +108,11 @@ router.get("/:id", async (req, res, next) => {
         payment: project.payment ? {
           status: project.payment.status || null,
           method: project.payment.method || null,
+          amount_paid: project.payment.amount_paid ?? null,
+          list_price: project.payment.list_price ?? null,
+          discount_amount: project.payment.discount_amount ?? null,
+          promo_code: project.payment.promo_code ?? null,
+          currency: project.payment.currency || "USD",
         } : null,
       },
       whopAvailable: project.status === "in-analysis" && project.payment?.status !== "paid" && isWhopConfigured(project.service),
@@ -145,7 +156,7 @@ router.post("/:id/whop-checkout", async (req, res) => {
     }
     const frontendUrl = (process.env.FRONTEND_URL || "").trim().replace(/\/$/, "");
     const redirectUrl = frontendUrl
-      ? `${frontendUrl}/checkout/${encodeURIComponent(project.id)}`
+      ? `${frontendUrl}/checkout/${encodeURIComponent(project.id)}?whop_return=1`
       : undefined;
     let checkout;
     try {
@@ -162,7 +173,7 @@ router.post("/:id/whop-checkout", async (req, res) => {
     if (!checkout?.id) {
       return whopCheckoutFailure(req, res, 502, "WHOP_API_INVALID_RESPONSE", "Unable to start Whop checkout.");
     }
-    await saveWhopCheckoutReference(project.id, checkout.id);
+    await saveWhopCheckoutReference(project.id, checkout.id, advertisedPrice(project));
     if (!checkout.purchase_url) {
       return whopCheckoutFailure(req, res, 502, "WHOP_API_MISSING_PURCHASE_URL", "Whop did not return a hosted checkout URL.");
     }
@@ -286,7 +297,6 @@ router.post("/:id/ticket", async (req, res) => {
     if (!user) return unauthorized(res);
     const existing = await getProjectById(req.params.id);
     if (!existing || existing.email?.toLowerCase() !== user.email.toLowerCase()) return res.status(404).json({ ok: false, error: "Project not found." });
-    if (existing.discord_ticket_channel_id) return res.json({ ok: true, status: "reused", channelId: existing.discord_ticket_channel_id, url: `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${existing.discord_ticket_channel_id}` });
     const intake = Array.isArray(existing.messages) ? existing.messages.find((message) => message?.type === "intake") : null;
     const data = intake?.data || {};
     const result = await createTicket({
@@ -294,7 +304,10 @@ router.post("/:id/ticket", async (req, res) => {
       projectType: data.projectType, projectUrl: data.projectUrl, currentStage: data.stage, referralSource: data.referralSource,
       mainIssue: data.mainIssue, discordUserId: user.discordUserId || null, discordUsername: user.discordUsername || null, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
     });
-    if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
+    const ticketUrl = result?.url || (result?.channelId
+      ? `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${result.channelId}`
+      : existing.discord_ticket_url || null);
+    if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId, url: ticketUrl }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
     if (!result?.ok) {
       return res.status(502).json({
         ok: false,
@@ -303,7 +316,7 @@ router.post("/:id/ticket", async (req, res) => {
         error: result?.error || "Discord ticket creation failed.",
       });
     }
-    return res.json({ ...result, ok: true, status: result.status || "error" });
+    return res.json({ ...result, ...(ticketUrl ? { url: ticketUrl } : {}), ok: true, status: result.status || "error" });
   } catch (error) {
     console.error("[ticket/create] route_failed", { projectId: req.params.id, code: "TICKET_CREATE_INTERNAL_ERROR", error: error?.message || "unknown" });
     return res.status(502).json({ ok: false, status: "error", code: "TICKET_CREATE_INTERNAL_ERROR", error: "Discord ticket service is unavailable." });

@@ -18,6 +18,7 @@ export async function ensureDiscordSchema() {
       await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discord_user_id TEXT`;
       await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_channel_id TEXT`;
       await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_id TEXT`;
+      await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_ticket_url TEXT`;
       await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS discord_username TEXT`;
     })().catch((error) => { discordSchemaPromise = null; throw error; });
   }
@@ -285,7 +286,7 @@ export async function getProjectByWhopCheckoutId(checkoutId) {
   }
 }
 
-export async function saveWhopCheckoutReference(id, checkoutId) {
+export async function saveWhopCheckoutReference(id, checkoutId, listPrice = null) {
   if (!checkoutId) return null;
   try {
     const rows = await db()`
@@ -294,6 +295,12 @@ export async function saveWhopCheckoutReference(id, checkoutId) {
         whop_checkout_configuration_id: checkoutId,
         whop_checkout_session_id: checkoutId,
         checkout_created_at: new Date().toISOString(),
+        method: "whop",
+        status: "pending",
+        list_price: listPrice,
+        amount_paid: null,
+        discount_amount: null,
+        promo_code: null,
       })}::jsonb,
       updated_at = CURRENT_TIMESTAMP
       WHERE id = ${id}::text
@@ -377,12 +384,13 @@ export async function clearDiscordIdentity(email) {
   return updateDiscordIdentity(email, null, null);
 }
 
-export async function saveProjectDiscordTicket(id, { ticketId, channelId } = {}) {
+export async function saveProjectDiscordTicket(id, { ticketId, channelId, url } = {}) {
   await ensureDiscordSchema();
   const rows = await db()`
     UPDATE projects SET
       discord_ticket_id = COALESCE(${ticketId || null}, discord_ticket_id),
       discord_ticket_channel_id = COALESCE(${channelId || null}, discord_ticket_channel_id),
+      discord_ticket_url = COALESCE(${url || null}, discord_ticket_url),
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ${id} RETURNING *
   `;

@@ -222,18 +222,22 @@ export default function Checkout() {
       navigate("/login");
       return;
     }
-    const returnedStatus = new URLSearchParams(window.location.search).get("status");
-    if (returnedStatus === "succeeded") { setWhopCompleted(true); setStep("pending"); setPollStartedAt(Date.now()); }
-    if (returnedStatus === "failed" || returnedStatus === "canceled") setError("The Whop payment was not completed. You can try again.");
+    const params = new URLSearchParams(window.location.search);
+    const returnedStatus = params.get("status");
+    const normalizedReturnStatus = String(returnedStatus || "").toLowerCase();
+    const failedWhopReturn = ["failed", "canceled", "cancelled"].includes(normalizedReturnStatus);
+    const returnedFromWhop = !failedWhopReturn && (params.get("whop_return") === "1" || ["succeeded", "success", "completed"].includes(normalizedReturnStatus));
+    if (returnedFromWhop) { setWhopCompleted(true); setStep("pending"); setPollStartedAt(Date.now()); }
+    if (failedWhopReturn) setError("The Whop payment was not completed. You can try again.");
     fetchProjectInfo();
   }, [session, projectId]);
 
   useEffect(() => {
-    if (step !== "pending") return undefined;
+    if (step !== "pending" || paymentTimedOut) return undefined;
     const interval = setInterval(checkPaymentStatus, 5000);
     checkPaymentStatus();
     return () => clearInterval(interval);
-  }, [step, pollStartedAt]);
+  }, [step, pollStartedAt, paymentTimedOut]);
 
   async function fetchProjectInfo() {
     try {
@@ -249,6 +253,15 @@ export default function Checkout() {
         });
         const statusData = await statusRes.json();
         setWhopAvailable(Boolean(statusData.ok && statusData.whopAvailable));
+        if (statusData.ok && statusData.project?.payment) {
+          setProject((current) => current ? { ...current, payment: { ...current.payment, ...statusData.project.payment } } : current);
+          if (statusData.project.payment.status === "paid") {
+            setPaymentStatus("confirmed");
+            setAmount(String(statusData.project.payment.amount_paid ?? 0));
+            setCurrency(statusData.project.payment.currency || "USD");
+            setStep("success");
+          }
+        }
       }
     } catch (err) {
       console.error("Failed to fetch project info:", err);
@@ -256,8 +269,8 @@ export default function Checkout() {
   }
 
   async function checkPaymentStatus() {
-    if (pollStartedAt && Date.now() - pollStartedAt > 120000) {
-      setPaymentTimedOut(true);
+    if (pollStartedAt && Date.now() - pollStartedAt >= 60000) {
+      if (!paymentTimedOut) setPaymentTimedOut(true);
       return;
     }
     try {
@@ -267,6 +280,8 @@ export default function Checkout() {
       const data = await res.json();
       if (data.ok && data.project.payment?.status === "paid") {
         setPaymentStatus("confirmed");
+        setAmount(String(data.project.payment.amount_paid ?? 0));
+        setCurrency(data.project.payment.currency || "USD");
         setStep("success");
       }
     } catch (err) {
@@ -855,14 +870,14 @@ export default function Checkout() {
               Payment Pending
             </h2>
             <p style={{ color: "#8899aa", marginBottom: 20 }}>
-              {whopCompleted ? "Payment received, confirming…" : "Your receipt has been submitted. We're verifying your payment."}
+              {whopCompleted ? "Confirming your payment..." : "Your receipt has been submitted. We're verifying your payment."}
             </p>
             <p style={{ color: "#6b7f92", fontSize: 12 }}>
               Invoice: {projectId}<br/>
               Amount: {amount} {currency}
             </p>
             <div style={{ marginTop: 20, fontSize: 12, color: "#8899aa" }}>
-              {paymentTimedOut ? "Confirmation is taking longer than usual. Please check your portal in a minute; your payment will update there when the webhook arrives." : "Checking payment status…"}
+              {paymentTimedOut ? "Payment is being confirmed, we'll notify you." : "Checking payment status…"}
             </div>
           </div>
         </GlassCard>
