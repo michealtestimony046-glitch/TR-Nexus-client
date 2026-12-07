@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import { SERVICES } from "../services.js";
 import { buildLoginPath, buildServiceIntakePath, clearStoredTicketLink, getTicketChannelId } from "../ticket-link.js";
-import { getStoredReferralCode, withReferralQuery } from "../referral.js";
+import { getStoredReferralCode } from "../referral.js";
 
 const DISCORD_URL = "https://discord.gg/G5cTHe87uQ";
 const CALENDLY_URL = "https://calendly.com/benedictadogbo13";
@@ -307,7 +307,7 @@ export default function Intake() {
     setDiscordState({ loading: true });
     const portalParams = new URLSearchParams({ discord_action: "chat", project_id: projectId });
     if (ticketChannelId) portalParams.set("ticket", ticketChannelId);
-    const returnTo = withReferralQuery(`/portal?${portalParams}`, getStoredReferralCode());
+    const returnTo = `/portal?${portalParams}`;
     startDiscordConnect(s.token, returnTo, projectId)
       .then((result) => { if (!result?.ok) setDiscordState({ error: result?.error || "Discord linking is unavailable." }); })
       .catch((error) => setDiscordState({ error: error.message || "Discord linking is unavailable." }));

@@ -10,19 +10,15 @@ import {
 import { sendVerificationEmail, sendResetEmail } from "../email.js";
 import passportInstance from "../passport.js";
 import { normalizeReferralCode } from "../referral.js";
+import { safeInternalReturnPath } from "../safe-return-path.js";
 
 const router = Router();
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || "").trim().replace(/\/$/, "");
 const FRONTEND_BASE = FRONTEND_URL || "http://localhost:5173";
 
-function safeOAuthReturnPath(value) {
-  const candidate = String(value || "/portal");
-  if (!candidate.startsWith("/") || candidate.startsWith("//")) return "/portal";
-  try {
-    const target = new URL(candidate, FRONTEND_BASE);
-    return target.origin === new URL(FRONTEND_BASE).origin ? `${target.pathname}${target.search}${target.hash}` : "/portal";
-  } catch { return "/portal"; }
+export function safeOAuthReturnPath(value) {
+  return safeInternalReturnPath(value, FRONTEND_BASE);
 }
 
 function encodeOAuthReturnPath(value) {
@@ -331,9 +327,8 @@ function discordFailureReason(error, fallback = "callback_failed") {
   return allowed.has(code) ? code : fallback;
 }
 
-function safeDiscordReturnPath(value) {
-  const candidate = String(value || "/portal");
-  return candidate.startsWith("/") && !candidate.startsWith("//") ? candidate : "/portal";
+export function safeDiscordReturnPath(value) {
+  return safeInternalReturnPath(value, FRONTEND_BASE);
 }
 
 function discordRedirect(returnPath, status) {

@@ -82,14 +82,12 @@ export function captureReferralLink(search, options = {}) {
   return { record, captured: true, keptExisting: false };
 }
 
-export function withReferralQuery(path, referralCode) {
-  const code = normalizeReferralCode(referralCode);
+export function withoutReferralQuery(path) {
   const value = String(path || "/portal");
-  if (!code) return value;
   try {
     const url = new URL(value, "https://portal.invalid");
     if (url.origin !== "https://portal.invalid") return value;
-    url.searchParams.set("ref", code);
+    url.searchParams.delete("ref");
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return value;

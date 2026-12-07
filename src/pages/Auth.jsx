@@ -5,7 +5,7 @@ import { signup, verifyEmail, login, forgotPassword, resetPassword, saveReferral
 import { useAuth } from "../context/AuthContext.jsx";
 import LegalModal from "../components/LegalModal.jsx";
 import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
-import { getStoredReferralCode, withReferralQuery } from "../referral.js";
+import { getStoredReferralCode, withoutReferralQuery } from "../referral.js";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -15,9 +15,7 @@ export default function AuthPage() {
   const baseNext = params.get("next") || (ticketChannelId
     ? buildServiceIntakePath(params.get("service") || "", ticketChannelId)
     : "/portal");
-  let embeddedReferral = null;
-  try { embeddedReferral = new URL(baseNext, window.location.origin).searchParams.get("ref"); } catch {}
-  const next = withReferralQuery(baseNext, getStoredReferralCode() || embeddedReferral);
+  const next = withoutReferralQuery(baseNext);
   const oauthStartUrl = (provider) => `${apiBase}/api/auth/${provider}?${new URLSearchParams({ return_to: next })}`;
 
   const [mode, setMode] = useState("login");

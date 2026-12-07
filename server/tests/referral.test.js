@@ -7,12 +7,13 @@ import {
   captureReferralLink,
   getStoredReferral,
   getStoredReferralCode,
-  withReferralQuery,
+  withoutReferralQuery,
 } from "../../src/referral.js";
 import { buildLoginPath, buildServiceIntakePath } from "../../src/ticket-link.js";
 import { createAccountReferralWriter, createProjectWriter } from "../store.js";
 import { buildProjectInitializationWebhook } from "../project-init-webhook.js";
 import { redactReferralFields, resolveReferralCode } from "../referral.js";
+import { safeInternalReturnPath } from "../safe-return-path.js";
 
 function makeBrowserStore() {
   const values = new Map();
@@ -59,16 +60,20 @@ test("a second valid referral never overwrites the first unexpired referral", ()
   assert.deepEqual(getStoredReferral({ now: now + 1000, storage, document }), { code: "S004-JQ", capturedAt: now });
 });
 
-test("referral and ticket both survive credential login, OAuth return, and Discord return paths", () => {
+test("referral survives credential and OAuth redirects in storage without leaking into return URLs", () => {
   const { storage, document } = makeBrowserStore();
-  captureReferralLink("?ref=s004-jq", { now: 1_800_000_000_000, storage, document, logger: { info() {} } });
-  const code = getStoredReferralCode({ now: 1_800_000_000_000, storage, document });
+  const now = 1_800_000_000_000;
+  captureReferralLink("?ref=s004-jq", { now, storage, document, logger: { info() {} } });
+  const code = getStoredReferralCode({ now, storage, document });
   const ticketId = "12345678901234567";
-  const intake = withReferralQuery(buildServiceIntakePath("Launch Validation Starter", ticketId), code);
+  const intake = buildServiceIntakePath("Launch Validation Starter", ticketId);
+  const legacyPath = withoutReferralQuery(`${intake}&ref=${code}`);
+  assert.equal(new URL(legacyPath, "https://portal.trlabs.tech").searchParams.get("ref"), null);
   const loginUrl = new URL(buildLoginPath(intake), "https://portal.trlabs.tech");
   const restoredLoginTarget = new URL(loginUrl.searchParams.get("next"), "https://portal.trlabs.tech");
   assert.equal(restoredLoginTarget.searchParams.get("ticket"), ticketId);
-  assert.equal(restoredLoginTarget.searchParams.get("ref"), "S004-JQ");
+  assert.equal(restoredLoginTarget.searchParams.get("ref"), null);
+  assert.doesNotMatch(loginUrl.href, /S004-JQ/);
 
   const oauthStart = new URL("https://api.trlabs.tech/api/auth/google");
   oauthStart.searchParams.set("return_to", loginUrl.searchParams.get("next"));
@@ -76,11 +81,23 @@ test("referral and ticket both survive credential login, OAuth return, and Disco
   callbackUrl.searchParams.set("return_to", oauthStart.searchParams.get("return_to"));
   const oauthRestored = new URL(callbackUrl.searchParams.get("return_to"), "https://portal.trlabs.tech");
   assert.equal(oauthRestored.searchParams.get("ticket"), ticketId);
-  assert.equal(oauthRestored.searchParams.get("ref"), "S004-JQ");
+  assert.equal(oauthRestored.searchParams.get("ref"), null);
+  assert.doesNotMatch(callbackUrl.href, /S004-JQ/);
 
-  const discordReturn = new URL(withReferralQuery(`/portal?discord_action=chat&ticket=${ticketId}`, code), "https://portal.trlabs.tech");
+  const discordReturn = new URL(`/portal?discord_action=chat&ticket=${ticketId}`, "https://portal.trlabs.tech");
   assert.equal(discordReturn.searchParams.get("ticket"), ticketId);
-  assert.equal(discordReturn.searchParams.get("ref"), "S004-JQ");
+  assert.equal(discordReturn.searchParams.get("ref"), null);
+  assert.equal(getStoredReferralCode({ now, storage, document }), "S004-JQ");
+});
+
+test("backend OAuth return paths preserve ticket IDs while removing setter referral codes", () => {
+  const ticketId = "12345678901234567";
+  for (const returnPath of [safeInternalReturnPath(`/intake?ticket=${ticketId}&ref=S004-JQ`, "https://portal.trlabs.tech"), safeInternalReturnPath(`/portal?ticket=${ticketId}&ref=S004-JQ`, "https://portal.trlabs.tech")]) {
+    const url = new URL(returnPath, "https://portal.trlabs.tech");
+    assert.equal(url.searchParams.get("ticket"), ticketId);
+    assert.equal(url.searchParams.get("ref"), null);
+    assert.doesNotMatch(returnPath, /S004-JQ/);
+  }
 });
 
 test("project initialization chooses the account's first referral and persists it in referral_code", async () => {
