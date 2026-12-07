@@ -20,9 +20,11 @@ export default function Settings() {
   }, [session]);
 
   useEffect(() => {
-    const status = new URLSearchParams(location.search).get("discord");
+    const params = new URLSearchParams(location.search);
+    const status = params.get("discord");
+    const reason = params.get("reason");
     if (status === "connected") setMessage("Discord connected. Refreshing account status…");
-    if (status === "failed") setMessage("Discord could not be connected. Please try again.");
+    if (status === "failed") setMessage(`Discord could not be connected${reason ? ` (${reason})` : ""}. Please try again.`);
     if (status) navigate(location.pathname, { replace: true });
   }, [location.search, location.pathname, navigate]);
 
@@ -30,14 +32,16 @@ export default function Settings() {
 
   async function connect() {
     setBusy(true); setMessage("");
+    const current = getSession();
+    if (!current?.token) { setMessage("Your session has expired."); setBusy(false); return; }
     try {
-      const current = getSession();
       const query = new URLSearchParams({ return_to: "/settings" });
-      const response = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${current.token}`, Accept: "application/json" } });
+      const response = await fetch(`${apiBase}/api/auth/discord/start-token?${query}`, { headers: { Authorization: `Bearer ${current.token}` } });
       const result = await response.json();
-      if (result.url) window.location.assign(result.url); else setMessage(result.error || "Discord linking is unavailable.");
-    } catch { setMessage("Discord linking is unavailable right now."); }
-    finally { setBusy(false); }
+      if (!result?.ok || !result.handoff) { setMessage(result?.error || "Discord linking is unavailable."); setBusy(false); return; }
+      const startQuery = new URLSearchParams({ handoff: result.handoff, return_to: "/settings" });
+      window.location.assign(`${apiBase}/api/auth/discord/start?${startQuery}`);
+    } catch { setMessage("Discord linking is unavailable right now."); setBusy(false); }
   }
 
   async function disconnect() {

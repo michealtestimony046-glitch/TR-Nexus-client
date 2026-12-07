@@ -102,10 +102,14 @@ async function getDiscordStatus(token) {
   return response.json();
 }
 
-async function startDiscordConnect(token, returnTo) {
-  const query = new URLSearchParams({ return_to: returnTo });
-  const response = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-  return response.json();
+async function startDiscordConnect(token, returnTo, projectId) {
+  const query = new URLSearchParams({ return_to: returnTo, project_id: projectId });
+  const response = await fetch(`${apiBase}/api/auth/discord/start-token?${query}`, { headers: { Authorization: `Bearer ${token}` } });
+  const result = await response.json();
+  if (!result?.ok || !result.handoff) return result;
+  const startQuery = new URLSearchParams({ handoff: result.handoff, return_to: returnTo });
+  window.location.assign(`${apiBase}/api/auth/discord/start?${startQuery}`);
+  return { ok: true };
 }
 
 function CalendlyModal({ onClose }) {
@@ -293,16 +297,14 @@ export default function Intake() {
     } catch (error) { setDiscordState({ loading: false, error: error.message }); }
   }
 
-  async function connectDiscord() {
+  function connectDiscord() {
     const s = getSession();
     if (!s?.token) return;
     setDiscordState({ loading: true });
-    try {
-      const returnTo = `/portal?discord_action=chat&project_id=${encodeURIComponent(projectId)}`;
-      const result = await startDiscordConnect(s.token, returnTo);
-      if (result?.url) window.location.assign(result.url);
-      else setDiscordState({ error: result?.error || "Discord linking is unavailable." });
-    } catch (error) { setDiscordState({ error: error.message }); }
+    const returnTo = `/portal?discord_action=chat&project_id=${encodeURIComponent(projectId)}`;
+    startDiscordConnect(s.token, returnTo, projectId)
+      .then((result) => { if (!result?.ok) setDiscordState({ error: result?.error || "Discord linking is unavailable." }); })
+      .catch((error) => setDiscordState({ error: error.message || "Discord linking is unavailable." }));
   }
 
   async function handleSubmit(e) {

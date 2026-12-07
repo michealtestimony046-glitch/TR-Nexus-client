@@ -66,12 +66,17 @@ async function createDiscordTicket(projectId) {
   return res.json();
 }
 
-async function startDiscordConnect(returnTo = "/portal") {
+async function startDiscordConnect(returnTo = "/portal", projectId = "") {
   const s = getSession();
   if (!s?.token) return { ok: false, error: "Your session has expired." };
   const query = new URLSearchParams({ return_to: returnTo });
-  const res = await fetch(`${apiBase}/api/auth/discord/start?${query}`, { credentials: "include", headers: { Authorization: `Bearer ${s.token}`, Accept: "application/json" } });
-  return res.json();
+  if (projectId) query.set("project_id", projectId);
+  const response = await fetch(`${apiBase}/api/auth/discord/start-token?${query}`, { headers: { Authorization: `Bearer ${s.token}` } });
+  const result = await response.json();
+  if (!result?.ok || !result.handoff) return result;
+  const startQuery = new URLSearchParams({ handoff: result.handoff, return_to: returnTo });
+  window.location.assign(`${apiBase}/api/auth/discord/start?${startQuery}`);
+  return { ok: true };
 }
 
 async function fetchDiscordStatus() {
@@ -584,10 +589,11 @@ export default function Portal() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const status = params.get("discord");
+    const reason = params.get("reason");
     if (!status) return;
 
     if (status === "failed") {
-      setDiscordNotice("Discord could not be connected. Please try again.");
+      setDiscordNotice(`Discord could not be connected${reason ? ` (${reason})` : ""}. Please try again.`);
       navigate(location.pathname, { replace: true });
       return;
     }
@@ -654,16 +660,15 @@ export default function Portal() {
     setAccepting(false);
   }
 
-  async function handleDiscordConnect() {
+  function handleDiscordConnect() {
     setDiscordNotice("");
-    try {
-      const returnTo = discordPrompt?.id
-        ? `/portal?discord_action=chat&project_id=${encodeURIComponent(discordPrompt.id)}`
-        : "/portal";
-      const result = await startDiscordConnect(returnTo);
-      if (result?.url) window.location.assign(result.url);
-      else setDiscordNotice(result?.error || "Discord linking is unavailable.");
-    } catch { setDiscordNotice("Discord linking is unavailable right now."); }
+    const projectId = discordPrompt?.id || "";
+    const returnTo = projectId
+      ? `/portal?discord_action=chat&project_id=${encodeURIComponent(projectId)}`
+      : "/portal";
+    startDiscordConnect(returnTo, projectId)
+      .then((result) => { if (!result?.ok) setDiscordNotice(result?.error || "Discord linking is unavailable."); })
+      .catch(() => setDiscordNotice("Discord linking is unavailable right now."));
   }
 
   async function handleDiscordDisconnect() {

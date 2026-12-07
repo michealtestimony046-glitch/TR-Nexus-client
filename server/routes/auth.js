@@ -248,22 +248,47 @@ router.get(
 
 
 // ── Discord OAuth2 linking (identify scope only) ─────────────────────────────
-function setDiscordStateCookie(res, state) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  const sameSite = process.env.NODE_ENV === "production" ? "None" : "Lax";
-  res.setHeader("Set-Cookie", `discord_oauth_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth/discord; HttpOnly; SameSite=${sameSite}${secure}`);
+const DISCORD_STATE_TTL_SECONDS = 10 * 60;
+
+function discordStateSecret() {
+  return process.env.DISCORD_STATE_SECRET || process.env.SESSION_SECRET || "";
 }
 
-function readCookie(req, name) {
-  const cookies = String(req.headers.cookie || "").split(";").map((part) => part.trim());
-  const item = cookies.find((part) => part.startsWith(`${name}=`));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+function base64Url(value) {
+  return Buffer.from(value).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function clearDiscordStateCookie(res) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  const sameSite = process.env.NODE_ENV === "production" ? "None" : "Lax";
-  res.setHeader("Set-Cookie", `discord_oauth_state=; Max-Age=0; Path=/api/auth/discord; HttpOnly; SameSite=${sameSite}${secure}`);
+function fromBase64Url(value) {
+  return Buffer.from(String(value).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+}
+
+function signDiscordState(payload) {
+  const secret = discordStateSecret();
+  if (!secret) throw new Error("Discord state secret is not configured");
+  const encoded = base64Url(JSON.stringify(payload));
+  const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+  return `${encoded}.${signature}`;
+}
+
+function verifyDiscordState(token) {
+  const [encoded, signature] = String(token || "").split(".");
+  if (!encoded || !signature || !discordStateSecret()) throw new Error("state_invalid");
+  const expected = crypto.createHmac("sha256", discordStateSecret()).update(encoded).digest("base64url");
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) throw new Error("state_invalid");
+  const payload = JSON.parse(fromBase64Url(encoded));
+  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) throw new Error("state_expired");
+  if (!payload.user_id || !payload.nonce || !payload.return_path) throw new Error("state_invalid");
+  return payload;
+}
+
+function unsignedDiscordReturnPath(token) {
+  try { return safeDiscordReturnPath(JSON.parse(fromBase64Url(String(token || "").split(".")[0])).return_path); } catch { return "/portal"; }
+}
+
+function discordFailureReason(error, fallback = "callback_failed") {
+  const code = String(error?.message || "");
+  const allowed = new Set(["state_invalid", "state_expired", "handoff_invalid", "code_missing", "code_exchange", "identity_fetch", "identity_save"]);
+  return allowed.has(code) ? code : fallback;
 }
 
 function safeDiscordReturnPath(value) {
@@ -275,48 +300,69 @@ function discordRedirect(returnPath, status) {
   const base = FRONTEND_URL || "http://localhost:5173";
   const target = new URL(safeDiscordReturnPath(returnPath), base);
   target.searchParams.set("discord", status);
-  return `${FRONTEND_URL}${target.pathname}${target.search}`;
-}
-
-function saveDiscordOAuthSession(req) {
-  return new Promise((resolve, reject) => {
-    req.session.save((error) => (error ? reject(error) : resolve()));
-  });
+  return `${base}${target.pathname}${target.search}`;
 }
 
 router.get("/discord/start", async (req, res) => {
-  const user = await validateSession(bearer(req));
-  if (!user) {
-    console.warn("[discord/start] unauthorized", { hasBearer: Boolean(bearer(req)) });
-    if (String(req.headers.accept || "").includes("application/json")) return res.status(401).json({ ok: false, error: "Unauthorized." });
-    return res.redirect(`${FRONTEND_URL}/login?next=${encodeURIComponent("/portal")}`);
-  }
   const returnPath = safeDiscordReturnPath(req.query.return_to);
+  let handoff;
+  try {
+    handoff = verifyDiscordState(req.query.handoff);
+    if (handoff.type !== "discord_start") throw new Error("handoff_invalid");
+  } catch (error) {
+    console.warn("[discord/start] handoff_verification_failed", { reason: error?.message || "handoff_invalid", returnPath });
+    return res.redirect(discordRedirect(returnPath, "failed") + "&reason=unauthorized");
+  }
+  const stateReturnPath = safeDiscordReturnPath(handoff.return_path);
   const clientId = process.env.DISCORD_CLIENT_ID;
   const redirectUri = process.env.DISCORD_REDIRECT_URI;
   if (!clientId || !redirectUri) {
-    console.error("[discord/start] oauth_not_configured", { hasClientId: Boolean(clientId), hasRedirectUri: Boolean(redirectUri), returnPath });
-    if (String(req.headers.accept || "").includes("application/json")) return res.status(503).json({ ok: false, error: "Discord linking is not configured." });
-    return res.redirect(discordRedirect(returnPath, "failed"));
+    console.error("[discord/start] oauth_not_configured", { hasClientId: Boolean(clientId), hasRedirectUri: Boolean(redirectUri), returnPath: stateReturnPath });
+    return res.redirect(discordRedirect(stateReturnPath, "failed") + "&reason=not_configured");
   }
-  const state = crypto.randomBytes(32).toString("hex");
-  req.session.discordOAuthState = state;
-  req.session.discordOAuthEmail = user.email;
-  req.session.discordOAuthReturnTo = returnPath;
-  setDiscordStateCookie(res, state);
   try {
-    await saveDiscordOAuthSession(req);
-    console.info("[discord/start] oauth_state_saved", { returnPath, email: user.email });
+    const projectId = handoff.project_id || null;
+    const state = signDiscordState({
+      user_id: handoff.user_id,
+      return_path: stateReturnPath,
+      project_id: projectId,
+      nonce: crypto.randomBytes(16).toString("hex"),
+      exp: Math.floor(Date.now() / 1000) + DISCORD_STATE_TTL_SECONDS,
+    });
+    console.info("[discord/start] signed_state_created", { returnPath: stateReturnPath, projectId, userId: handoff.user_id });
+    const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "identify", state });
+    return res.redirect(`https://discord.com/oauth2/authorize?${query}`);
   } catch (error) {
-    console.error("[discord/start] oauth_state_save_failed", { message: error?.message || "unknown" });
-    clearDiscordStateCookie(res);
-    if (String(req.headers.accept || "").includes("application/json")) return res.status(500).json({ ok: false, error: "Unable to start Discord linking." });
-    return res.redirect(discordRedirect(returnPath, "failed"));
+    console.error("[discord/start] signed_state_failed", { message: error?.message || "unknown", returnPath: stateReturnPath });
+    return res.redirect(discordRedirect(stateReturnPath, "failed") + "&reason=state_create");
   }
-  const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "identify", state });
-  const url = `https://discord.com/oauth2/authorize?${query}`;
-  if (String(req.headers.accept || "").includes("application/json")) return res.json({ ok: true, url });
-  return res.redirect(url);
+});
+
+router.get("/discord/start-token", async (req, res) => {
+  const sessionToken = bearer(req);
+  const returnPath = safeDiscordReturnPath(req.query.return_to);
+  const user = await validateSession(sessionToken);
+  if (!user) {
+    console.warn("[discord/start] unauthorized", { hasToken: Boolean(sessionToken), returnPath });
+    return res.status(401).json({ ok: false, error: "Unauthorized." });
+  }
+  try {
+    const returnUrl = new URL(returnPath, FRONTEND_URL || "http://localhost:5173");
+    const projectId = String(req.query.project_id || returnUrl.searchParams.get("project_id") || "");
+    const handoff = signDiscordState({
+      type: "discord_start",
+      user_id: user.email,
+      return_path: returnPath,
+      project_id: projectId || null,
+      nonce: crypto.randomBytes(16).toString("hex"),
+      exp: Math.floor(Date.now() / 1000) + 60,
+    });
+    console.info("[discord/start] start_handoff_created", { returnPath, projectId: projectId || null, userId: user.email });
+    return res.json({ ok: true, handoff });
+  } catch (error) {
+    console.error("[discord/start] start_handoff_failed", { message: error?.message || "unknown", returnPath });
+    return res.status(500).json({ ok: false, error: "Unable to start Discord linking." });
+  }
 });
 
 // Backwards-compatible alias for older portal builds.
@@ -324,41 +370,42 @@ router.get("/discord", (req, res) => res.redirect(`/api/auth/discord/start${req.
 
 router.get("/discord/callback", async (req, res) => {
   const state = String(req.query.state || "");
-  const cookieState = readCookie(req, "discord_oauth_state");
-  const email = req.session.discordOAuthEmail;
-  const returnPath = safeDiscordReturnPath(req.session.discordOAuthReturnTo);
-  const redirect = (status) => discordRedirect(returnPath, status);
-  if (!state || !cookieState || state !== cookieState || state !== req.session.discordOAuthState || !email) {
-    console.warn("[discord/callback] oauth_state_validation_failed", {
-      hasState: Boolean(state), hasCookieState: Boolean(cookieState), stateMatchesCookie: Boolean(state && cookieState && state === cookieState),
-      stateMatchesSession: Boolean(state && state === req.session.discordOAuthState), hasSessionEmail: Boolean(email), returnPath,
-    });
-    clearDiscordStateCookie(res);
-    return res.redirect(redirect("failed"));
+  const returnPath = unsignedDiscordReturnPath(state);
+  let signedState;
+  try { signedState = verifyDiscordState(state); }
+  catch (error) {
+    const reason = discordFailureReason(error, "state_invalid");
+    console.warn("[discord/callback] state_verification_failed", { reason, returnPath });
+    return res.redirect(`${discordRedirect(returnPath, "failed")}&reason=${reason}`);
+  }
+  const email = signedState.user_id;
+  const redirect = (status, reason = "") => {
+    const target = discordRedirect(signedState.return_path, status);
+    return reason ? `${target}&reason=${encodeURIComponent(reason)}` : target;
+  };
+  if (req.query.error) {
+    console.warn("[discord/callback] provider_denied", { error: String(req.query.error), returnPath: signedState.return_path });
+    return res.redirect(redirect("failed", "oauth_denied"));
   }
   try {
-    if (!req.query.code) throw new Error("Discord OAuth code missing");
+    if (!req.query.code) throw new Error("code_missing");
     const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID || "", client_secret: process.env.DISCORD_CLIENT_SECRET || "", grant_type: "authorization_code", code: String(req.query.code), redirect_uri: process.env.DISCORD_REDIRECT_URI || "" }),
     });
-    if (!tokenResponse.ok) throw new Error(`Discord OAuth token exchange failed (${tokenResponse.status})`);
+    if (!tokenResponse.ok) throw new Error("code_exchange");
     const token = await tokenResponse.json();
     const userResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } });
-    if (!userResponse.ok) throw new Error(`Discord identity request failed (${userResponse.status})`);
+    if (!userResponse.ok) throw new Error("identity_fetch");
     const discordUser = await userResponse.json();
     const saved = await updateDiscordIdentity(email, discordUser.id, discordUser.username || discordUser.global_name || null);
-    if (!saved) throw new Error("Discord identity account update returned no account");
-    console.info("[discord/callback] identity_saved", { email, discordUserId: discordUser.id, username: discordUser.username || discordUser.global_name || null, returnPath });
-    delete req.session.discordOAuthEmail;
-    delete req.session.discordOAuthState;
-    delete req.session.discordOAuthReturnTo;
-    clearDiscordStateCookie(res);
+    if (!saved) throw new Error("identity_save");
+    console.info("[discord/callback] identity_saved", { userId: email, discordUserId: discordUser.id, username: discordUser.username || discordUser.global_name || null, returnPath: signedState.return_path, projectId: signedState.project_id || null });
     return res.redirect(redirect("connected"));
   } catch (error) {
-    console.error("[discord/callback] oauth_exchange_or_save_failed", { message: error?.message || "unknown", returnPath, hasCode: Boolean(req.query.code) });
-    clearDiscordStateCookie(res);
-    return res.redirect(redirect("failed"));
+    const reason = discordFailureReason(error);
+    console.error("[discord/callback] oauth_exchange_or_save_failed", { reason, returnPath: signedState.return_path, hasCode: Boolean(req.query.code) });
+    return res.redirect(redirect("failed", reason));
   }
 });
 
