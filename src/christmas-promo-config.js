@@ -4,7 +4,7 @@ export const CHRISTMAS_PROMO = Object.freeze({
   percentOff: 40,
   headline: "Christmas Launch Offer: 40% off any package",
   endsAt: "2026-12-20T23:59:00.000Z",
-  christmasTheme: false,
+  christmasTheme: true,
   dismissHours: 24,
 });
 

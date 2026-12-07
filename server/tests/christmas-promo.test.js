@@ -29,6 +29,11 @@ test("Christmas promo is visible before its configured UTC expiry and hidden aft
   assert.equal(isChristmasPromoActive(end + 1), false);
 });
 
+test("Christmas promo and seasonal theme are enabled in the launch config", () => {
+  assert.equal(CHRISTMAS_PROMO.enabled, true);
+  assert.equal(CHRISTMAS_PROMO.christmasTheme, true);
+});
+
 test("disabled Christmas promo is hidden even before endsAt", () => {
   assert.equal(isChristmasPromoActive(end - 86_400_000, { ...CHRISTMAS_PROMO, enabled: false }), false);
 });
