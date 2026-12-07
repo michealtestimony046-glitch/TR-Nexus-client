@@ -292,7 +292,7 @@ router.post("/:id/ticket", async (req, res) => {
     const result = await createTicket({
       projectId: existing.id, clientName: data.name || user.name, clientEmail: user.email, service: existing.service,
       projectType: data.projectType, projectUrl: data.projectUrl, currentStage: data.stage, referralSource: data.referralSource,
-      mainIssue: data.mainIssue, discordUserId: user.discordUserId || null, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
+      mainIssue: data.mainIssue, discordUserId: user.discordUserId || null, discordUsername: user.discordUsername || null, existingTicketChannelId: existing.discord_ticket_channel_id || existing.discord_ticket_id,
     });
     if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
     if (!result?.ok) {
