@@ -1,19 +1,23 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
-import { signup, verifyEmail, login, forgotPassword, resetPassword, apiBase } from "../auth.js";
+import { signup, verifyEmail, login, forgotPassword, resetPassword, saveReferralOnAccount, apiBase } from "../auth.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import LegalModal from "../components/LegalModal.jsx";
 import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
+import { getStoredReferralCode, withReferralQuery } from "../referral.js";
 
 export default function AuthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { refresh } = useAuth();
   const ticketChannelId = getTicketChannelId(window.location.search);
-  const next = params.get("next") || (ticketChannelId
+  const baseNext = params.get("next") || (ticketChannelId
     ? buildServiceIntakePath(params.get("service") || "", ticketChannelId)
     : "/portal");
+  let embeddedReferral = null;
+  try { embeddedReferral = new URL(baseNext, window.location.origin).searchParams.get("ref"); } catch {}
+  const next = withReferralQuery(baseNext, getStoredReferralCode() || embeddedReferral);
   const oauthStartUrl = (provider) => `${apiBase}/api/auth/${provider}?${new URLSearchParams({ return_to: next })}`;
 
   const [mode, setMode] = useState("login");
@@ -43,6 +47,7 @@ export default function AuthPage() {
       if (mode === "login") {
         const res = await login(email, password);
         if (!res.ok) { setError(res.error); setLoading(false); return; }
+        await saveReferralOnAccount(getStoredReferralCode(), res.session?.token).catch(() => {});
         refresh();
         navigate(next, { replace: true });
 
@@ -50,7 +55,7 @@ export default function AuthPage() {
         if (!tosChecked) { setError("You must agree to the Terms of Service and Privacy Policy."); setLoading(false); return; }
         if (password.length < 8) { setError("Password must be at least 8 characters."); setLoading(false); return; }
         if (password !== confirmPw) { setError("Passwords do not match."); setLoading(false); return; }
-const res = await signup(name, email, password);
+const res = await signup(name, email, password, getStoredReferralCode());
 
 if (!res.ok) {
   setError(res.error);
@@ -65,6 +70,7 @@ setCode("");
       } else if (mode === "verify") {
         const res = await verifyEmail(email, code);
         if (!res.ok) { setError(res.error); setLoading(false); return; }
+        await saveReferralOnAccount(getStoredReferralCode(), res.session?.token).catch(() => {});
         refresh();
         navigate(next, { replace: true });
 

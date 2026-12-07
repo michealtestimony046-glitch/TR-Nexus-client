@@ -17,6 +17,7 @@ import {
   getMessages,
   markMessageRead,
   saveProjectDiscordTicket,
+  saveAccountReferralCodeOnce,
 } from "../store.js";
 import {
   createWhopClient,
@@ -30,6 +31,7 @@ import { createTicket, notifyTicket } from "../discordTicket.js";
 import { verifyProjectWhopPayment } from "./whop.js";
 import { NEW_PROJECT_SERVICES } from "../../src/services.js";
 import { buildTicketServicePayload, isValidDiscordChannelId } from "../ticket-link.js";
+import { normalizeReferralCode, redactReferralFields, resolveReferralCode } from "../referral.js";
 
 const router = Router();
 
@@ -71,6 +73,12 @@ function isAdmin(req) {
 function unauthorized(res) {
   return res.status(401).json({ ok: false, error: "Unauthorized." });
 }
+
+router.use((req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = (body) => originalJson(isAdmin(req) ? body : redactReferralFields(body));
+  next();
+});
 
 // ── GET /api/projects ─────────────────────────────────────────────────────────
 router.get("/", async (req, res) => {
@@ -214,6 +222,7 @@ router.post("/", async (req, res) => {
       mainIssue,
       referralSource,
       promoterCode,
+      referralCode: submittedReferralCode,
       submittedAt,
       existingTicketChannelId,
     } = req.body || {};
@@ -225,6 +234,17 @@ router.post("/", async (req, res) => {
         error: "That service is no longer available for new projects. Please choose a listed package or Custom & Enterprise.",
       });
     }
+
+    const candidateReferralCode = normalizeReferralCode(submittedReferralCode);
+    const accountReferralCode = normalizeReferralCode(user.referralCode);
+    let referralCode = accountReferralCode;
+    let keptExistingReferral = Boolean(accountReferralCode);
+    if (!accountReferralCode && candidateReferralCode) {
+      const savedAccountReferral = await saveAccountReferralCodeOnce(user.email, candidateReferralCode);
+      referralCode = savedAccountReferral.referralCode || candidateReferralCode;
+      keptExistingReferral = savedAccountReferral.keptExisting;
+    }
+    referralCode = resolveReferralCode(referralCode, candidateReferralCode);
 
     const id = genProjectId();
 
@@ -259,6 +279,14 @@ router.post("/", async (req, res) => {
       status: "active",
       submittedAt: submittedAt || new Date().toISOString(),
       messages: [intake],
+      referralCode,
+    });
+
+    res.locals.projectReferralCode = referralCode;
+    console.info("[ref]", {
+      captured: candidateReferralCode ? "yes" : "no",
+      kept_existing: keptExistingReferral ? "yes" : "no",
+      saved_on_project: referralCode ? "yes" : "no",
     });
 
     const linkedChannelId = isValidDiscordChannelId(existingTicketChannelId) ? String(existingTicketChannelId) : null;

@@ -5,9 +5,11 @@ import {
   createSession, createVerifyPending, createResetPending, consumePending,
   checkRateLimit,
   updateDiscordIdentity, clearDiscordIdentity, validateSession,
+  saveAccountReferralCodeOnce,
 } from "../store.js";
 import { sendVerificationEmail, sendResetEmail } from "../email.js";
 import passportInstance from "../passport.js";
+import { normalizeReferralCode } from "../referral.js";
 
 const router = Router();
 
@@ -45,7 +47,7 @@ function bearer(req) { const value = req.headers.authorization || ""; return val
 // ── POST /api/auth/signup ─────────────────────────────────────────────────────
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, referralCode } = req.body;
 
     if (!name || !email || !password) {
       return res.json({ ok: false, error: "All fields are required." });
@@ -64,6 +66,7 @@ router.post("/signup", async (req, res) => {
 
     await createVerifyPending({
       name, email, passwordHash: hashPassword(password), code,
+      referralCode: normalizeReferralCode(referralCode),
     });
 
     console.log("[signup] Sending verification code");
@@ -105,6 +108,7 @@ router.post("/verify", async (req, res) => {
       name: pending.name,
       email: pending.email,
       passwordHash: pending.passwordHash,
+      referralCode: pending.referralCode,
     });
 
     const { token, expiresAt } = await createSession(pending.email);
@@ -138,6 +142,18 @@ router.post("/login", async (req, res) => {
   } catch (err) {
     console.error("[login]", err.message);
     return res.json({ ok: false, error: "Login failed." });
+  }
+});
+
+router.post("/referral", async (req, res) => {
+  try {
+    const user = await validateSession(bearer(req));
+    if (!user) return res.status(401).json({ ok: false, error: "Unauthorized." });
+    const referralCode = normalizeReferralCode(req.body?.referralCode);
+    if (referralCode) await saveAccountReferralCodeOnce(user.email, referralCode);
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ ok: false, error: "Unable to save referral attribution." });
   }
 });
 

@@ -12,6 +12,7 @@ function makeDeps() {
     service: "Launch Validation",
     price: "$49",
     status: "in-analysis",
+    referral_code: "S004-JQ",
     payment: null,
   };
   const processedEvents = new Set();
@@ -132,6 +133,8 @@ test("normal card payment records paid total and subtotal and marks project paid
   assert.equal(deps.project.payment.usd_total, 49);
   assert.equal(deps.project.payment.subtotal, 49);
   assert.equal(deps.project.payment.currency, "USD");
+  const paymentAlert = deps.alerts.find(([title]) => title.includes("payment confirmed"));
+  assert.match(paymentAlert[1], /Referral: S004-JQ/);
   assert.equal(deps.project.payment.payment_method, "card");
   assert.equal(deps.project.payment.card_brand, "visa");
   assert.equal(deps.project.payment.promo_code, null);

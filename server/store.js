@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
+import { normalizeReferralCode } from "../src/referral-code.js";
 
 // Neon is now the application's only database backend.
 // Set DATABASE_URL in Render to the connection string from the Neon dashboard.
@@ -12,6 +13,18 @@ if (!DATABASE_URL) {
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 
 let discordSchemaPromise;
+let referralSchemaPromise;
+export async function ensureReferralSchema() {
+  if (!referralSchemaPromise) {
+    referralSchemaPromise = (async () => {
+      await db()`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS referral_code TEXT`;
+      await db()`ALTER TABLE projects ADD COLUMN IF NOT EXISTS referral_code TEXT`;
+      await db()`ALTER TABLE pending ADD COLUMN IF NOT EXISTS referral_code TEXT`;
+    })().catch((error) => { referralSchemaPromise = null; throw error; });
+  }
+  return referralSchemaPromise;
+}
+
 export async function ensureDiscordSchema() {
   if (!discordSchemaPromise) {
     discordSchemaPromise = (async () => {
@@ -69,17 +82,47 @@ export async function findAccount(email) {
   }
 }
 
-export async function createAccount({ name, email, passwordHash, verified = true }) {
+export async function createAccount({ name, email, passwordHash, verified = true, referralCode = null }) {
+  await ensureReferralSchema();
   const existing = await findAccount(email);
   if (existing) throw new Error("Account already exists.");
 
+  const normalizedReferralCode = normalizeReferralCode(referralCode);
   const rows = await db()`
-    INSERT INTO accounts (name, email, password_hash, verified)
-    VALUES (${name}, ${email}, ${passwordHash}, ${verified})
+    INSERT INTO accounts (name, email, password_hash, verified, referral_code)
+    VALUES (${name}, ${email}, ${passwordHash}, ${verified}, ${normalizedReferralCode})
     RETURNING *
   `;
 
   return rows[0] || null;
+}
+
+export function createAccountReferralWriter(getSql) {
+  return async function saveOnce(email, referralCode) {
+    const candidate = normalizeReferralCode(referralCode);
+    if (!candidate) return { referralCode: null, keptExisting: false };
+    const updated = await getSql()`
+      UPDATE accounts
+      SET referral_code = ${candidate}, updated_at = CURRENT_TIMESTAMP
+      WHERE LOWER(email) = LOWER(${email})
+        AND (referral_code IS NULL OR referral_code = '')
+      RETURNING referral_code
+    `;
+    if (updated[0]) return { referralCode: normalizeReferralCode(updated[0].referral_code), keptExisting: false };
+    const rows = await getSql()`
+      SELECT referral_code
+      FROM accounts
+      WHERE LOWER(email) = LOWER(${email})
+      LIMIT 1
+    `;
+    return { referralCode: normalizeReferralCode(rows[0]?.referral_code), keptExisting: Boolean(rows[0]?.referral_code) };
+  };
+}
+
+const saveAccountReferral = createAccountReferralWriter(db);
+export async function saveAccountReferralCodeOnce(email, referralCode) {
+  await ensureReferralSchema();
+  return saveAccountReferral(email, referralCode);
 }
 
 export async function updatePasswordHash(email, passwordHash) {
@@ -115,10 +158,11 @@ export async function createSession(email) {
 export async function validateSession(token) {
   if (!token) return null;
   await ensureDiscordSchema();
+  await ensureReferralSchema();
 
   try {
     const rows = await db()`
-      SELECT a.name, a.email, a.discord_user_id, a.discord_username
+      SELECT a.name, a.email, a.discord_user_id, a.discord_username, a.referral_code
       FROM sessions s
       INNER JOIN accounts a ON LOWER(a.email) = LOWER(s.email)
       WHERE s.token = ${token}
@@ -126,7 +170,7 @@ export async function validateSession(token) {
       LIMIT 1
     `;
 
-    return rows[0] ? { name: rows[0].name, email: rows[0].email, discordUserId: rows[0].discord_user_id || null, discordUsername: rows[0].discord_username || null } : null;
+    return rows[0] ? { name: rows[0].name, email: rows[0].email, discordUserId: rows[0].discord_user_id || null, discordUsername: rows[0].discord_username || null, referralCode: normalizeReferralCode(rows[0].referral_code) } : null;
   } catch (err) {
     console.error("[store] validateSession:", err);
     return null;
@@ -157,8 +201,10 @@ export async function createVerifyPending({
   email,
   passwordHash,
   code,
+  referralCode = null,
   ttl = 10 * 60 * 1000,
 }) {
+  await ensureReferralSchema();
   await cleanPending();
 
   await db()`
@@ -168,8 +214,8 @@ export async function createVerifyPending({
   `;
 
   await db()`
-    INSERT INTO pending (type, name, email, password_hash, code, expires_at, used)
-    VALUES ('verify', ${name}, ${email}, ${passwordHash}, ${code}, ${Date.now() + ttl}, false)
+    INSERT INTO pending (type, name, email, password_hash, code, expires_at, used, referral_code)
+    VALUES ('verify', ${name}, ${email}, ${passwordHash}, ${code}, ${Date.now() + ttl}, false, ${normalizeReferralCode(referralCode)})
   `;
 }
 
@@ -193,6 +239,7 @@ export async function createResetPending({
 }
 
 export async function consumePending(type, email, code) {
+  await ensureReferralSchema();
   await cleanPending();
 
   const rows = await db()`
@@ -220,6 +267,7 @@ export async function consumePending(type, email, code) {
     name: data.name,
     email: data.email,
     passwordHash: data.password_hash,
+    referralCode: normalizeReferralCode(data.referral_code),
   };
 }
 
@@ -243,6 +291,7 @@ export function checkRateLimit(key) {
 // ── Projects ──────────────────────────────────────────────────────────────────
 export async function getProjects() {
   try {
+    await ensureReferralSchema();
     return await db()`
       SELECT *
       FROM projects
@@ -256,6 +305,7 @@ export async function getProjects() {
 
 export async function getProjectsByEmail(email) {
   try {
+    await ensureReferralSchema();
     return await db()`
       SELECT *
       FROM projects
@@ -313,23 +363,31 @@ export async function saveWhopCheckoutReference(id, checkoutId, listPrice = null
   }
 }
 
-export async function createProject(project) {
-  const rows = await db()`
-    INSERT INTO projects (
-      id, email, service, status, submitted_at, messages
-    )
-    VALUES (
-      ${project.id},
-      ${project.email},
-      ${project.service},
-      ${project.status || "active"},
-      ${project.submittedAt || new Date().toISOString()},
-      ${json(project.messages || [])}::jsonb
-    )
-    RETURNING *
-  `;
+export function createProjectWriter(getSql) {
+  return async function writeProject(project) {
+    const rows = await getSql()`
+      INSERT INTO projects (
+        id, email, service, status, submitted_at, messages, referral_code
+      )
+      VALUES (
+        ${project.id},
+        ${project.email},
+        ${project.service},
+        ${project.status || "active"},
+        ${project.submittedAt || new Date().toISOString()},
+        ${json(project.messages || [])}::jsonb,
+        ${normalizeReferralCode(project.referralCode)}
+      )
+      RETURNING *
+    `;
+    return rows[0] || project;
+  };
+}
 
-  return rows[0] || project;
+const writeProject = createProjectWriter(db);
+export async function createProject(project) {
+  await ensureReferralSchema();
+  return writeProject(project);
 }
 
 export function genProjectId() {
@@ -358,6 +416,7 @@ export async function updateProjectStatus(id, status) {
 
 export async function getProjectById(id) {
   try {
+    await ensureReferralSchema();
     const rows = await db()`
       SELECT *
       FROM projects

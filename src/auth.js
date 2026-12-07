@@ -1,3 +1,5 @@
+import { normalizeReferralCode } from "./referral-code.js";
+
 const SESSION_KEY = "tr_session";
 
 // Base URL for all API calls.
@@ -29,10 +31,21 @@ async function post(path, body) {
   return res.json();
 }
 
-export async function signup(name, email, password) {
-  const res = await post("/api/auth/signup", { name, email, password });
+export async function signup(name, email, password, referralCode = null) {
+  const res = await post("/api/auth/signup", { name, email, password, referralCode: normalizeReferralCode(referralCode) });
   if (res.ok && res.session) saveSession(res.session);
   return res;
+}
+
+export async function saveReferralOnAccount(referralCode, token) {
+  const code = normalizeReferralCode(referralCode);
+  if (!code || !token) return { ok: true, saved: false };
+  const res = await fetch(`${apiBase}/api/auth/referral`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ referralCode: code }),
+  });
+  return res.json();
 }
 
 export async function verifyEmail(email, code) {

@@ -10,6 +10,7 @@ import {
 } from "../store.js";
 import { advertisedPrice, createWhopClient, getWhopPlanId, moneyValue, verifyWhopWebhook, WHOP_COMPANY_ID } from "../whop.js";
 import { notifyTicket } from "../discordTicket.js";
+import { normalizeReferralCode } from "../referral.js";
 
 const router = Router();
 const REFUND_OR_DISPUTE = /(refund|dispute|chargeback|resolution_center_case)/i;
@@ -153,6 +154,7 @@ export async function processWhopEvent(event, deps = {}) {
     }
 
     const promoCode = promoCodeValue(payment.promo_code);
+    const referralCode = normalizeReferralCode(project.referral_code) || "none";
     const paidAt = payment.paid_at || payment.created_at || event.timestamp || event.created_at || new Date().toISOString();
     const paymentToSave = {
       amount: paidAmount, total: paidAmount, amount_paid: paidAmount, list_price: listPrice,
@@ -172,7 +174,7 @@ export async function processWhopEvent(event, deps = {}) {
     if (saved.kind === "already-paid") return saved;
     if (saved.kind !== "updated") throw new Error(`Payment record returned ${saved?.kind || "no result"}.`);
 
-    await alert("✅ Whop payment confirmed", `Project ID: ${project.id}\nClient: ${clientName(project)}\nService: ${project.service || "—"}\nList price: $${listPrice.toFixed(2)} USD\nAmount paid: $${paidAmount.toFixed(2)} USD\nDiscount: $${Math.max(0, listPrice - paidAmount).toFixed(2)} USD\nPromo code: ${promoCode || "none"}\nPayment ID: ${paymentId}\nMatched by: ${matchedBy || "—"}`, 0x4ade80);
+    await alert("✅ Whop payment confirmed", `Project ID: ${project.id}\nClient: ${clientName(project)}\nService: ${project.service || "—"}\nReferral: ${referralCode}\nList price: $${listPrice.toFixed(2)} USD\nAmount paid: $${paidAmount.toFixed(2)} USD\nDiscount: $${Math.max(0, listPrice - paidAmount).toFixed(2)} USD\nPromo code: ${promoCode || "none"}\nPayment ID: ${paymentId}\nMatched by: ${matchedBy || "—"}`, 0x4ade80);
     if (saved.project?.discord_ticket_channel_id) {
       notifyTicket({ channelId: saved.project.discord_ticket_channel_id, type: "payment_received", details: { project_id: project.id, client: clientName(project), service: project.service || "—", list_price: `$${listPrice.toFixed(2)} USD`, amount_paid: `$${paidAmount.toFixed(2)} USD`, promo_code: promoCode || "none", payment_id: paymentId } }).catch(() => {});
     }

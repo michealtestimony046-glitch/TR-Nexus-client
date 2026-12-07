@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import AppShell from "./components/AppShell.jsx";
 import Home from "./pages/Home.jsx";
@@ -13,6 +13,7 @@ import Checkout from "./pages/Checkout.jsx";
 import Admin from "./pages/Admin.jsx";
 import Settings from "./pages/Settings.jsx";
 import { captureTicketLink } from "./ticket-link.js";
+import { captureReferralLink } from "./referral.js";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -43,11 +44,27 @@ class ErrorBoundary extends React.Component {
 
 export default function App() {
   const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => {
     if (new URLSearchParams(location.search).has("ticket") || location.pathname === "/services") {
       captureTicketLink(location.search);
     }
-  }, [location.pathname, location.search]);
+    const params = new URLSearchParams(location.search);
+    const result = captureReferralLink(location.search);
+    if (params.has("ref")) {
+      console.info("[ref]", {
+        captured: result.captured ? "yes" : "no",
+        kept_existing: result.keptExisting ? "yes" : "no",
+        saved_on_project: "no",
+      });
+      params.delete("ref");
+      navigate({
+        pathname: location.pathname,
+        search: params.size ? `?${params}` : "",
+        hash: location.hash,
+      }, { replace: true });
+    }
+  }, [location.pathname, location.search, location.hash, navigate]);
 
   return (
     <ErrorBoundary>

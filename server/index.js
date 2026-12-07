@@ -6,6 +6,7 @@ import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import whopRoutes from "./routes/whop.js";
 import passportInstance from "./passport.js";
+import { buildProjectInitializationWebhook } from "./project-init-webhook.js";
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -53,44 +54,15 @@ app.use((req, res, next) => {
       } else {
         const project = body.project;
         const projectId = project.id || "—";
-        const submittedAt = project.submittedAt || new Date().toISOString();
 
         fetch(webhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: "T/R Intake — System",
-            content: "**New Project Initialized** — admin-leads",
-            embeds: [
-              {
-                title: `🚀 Project Initialized — ${project.service || "General Consult"}`,
-                color: 0x38bdf8,
-                fields: [
-                  { name: "Project ID", value: String(projectId), inline: true },
-                  { name: "Name", value: project.name || "—", inline: true },
-                  { name: "Email", value: project.email || "—", inline: true },
-                  { name: "Project URL", value: project.projectUrl || "—", inline: true },
-                  { name: "Project Type", value: project.projectType || "—", inline: true },
-                  { name: "Current Stage", value: project.stage || "—", inline: true },
-                  { name: "Referral Source", value: project.referralSource || "—", inline: true },
-                  ...(project.promoterCode
-                    ? [{ name: "Promoter Code", value: String(project.promoterCode), inline: true }]
-                    : []),
-                  { name: "Service", value: project.service || "General Consult", inline: false },
-                  { name: "Main Issue / Goal", value: project.mainIssue || "—", inline: false },
-                ],
-                footer: { text: "T/R Agency · Project Initialization" },
-                timestamp: submittedAt,
-              },
-            ],
-          }),
+          body: JSON.stringify(buildProjectInitializationWebhook(project, res.locals.projectReferralCode)),
         })
           .then(async (webhookResponse) => {
             if (!webhookResponse.ok) {
-              const text = await webhookResponse.text().catch(() => "");
-              console.error(
-                `[project-init-webhook] Discord returned ${webhookResponse.status}: ${text}`
-              );
+              console.error(`[project-init-webhook] Discord returned ${webhookResponse.status}`);
               return;
             }
             console.log(`[project-init-webhook] Notification sent for ${projectId}`);

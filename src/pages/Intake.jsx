@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import { SERVICES } from "../services.js";
 import { buildLoginPath, buildServiceIntakePath, clearStoredTicketLink, getTicketChannelId } from "../ticket-link.js";
+import { getStoredReferralCode, withReferralQuery } from "../referral.js";
 
 const DISCORD_URL = "https://discord.gg/G5cTHe87uQ";
 const CALENDLY_URL = "https://calendly.com/benedictadogbo13";
@@ -306,7 +307,7 @@ export default function Intake() {
     setDiscordState({ loading: true });
     const portalParams = new URLSearchParams({ discord_action: "chat", project_id: projectId });
     if (ticketChannelId) portalParams.set("ticket", ticketChannelId);
-    const returnTo = `/portal?${portalParams}`;
+    const returnTo = withReferralQuery(`/portal?${portalParams}`, getStoredReferralCode());
     startDiscordConnect(s.token, returnTo, projectId)
       .then((result) => { if (!result?.ok) setDiscordState({ error: result?.error || "Discord linking is unavailable." }); })
       .catch((error) => setDiscordState({ error: error.message || "Discord linking is unavailable." }));
@@ -341,11 +342,14 @@ export default function Intake() {
       mainIssue,
       referralSource: referral,
       promoterCode: referral === "Promoter Code" ? code : null,
+      referralCode: getStoredReferralCode(),
       existingTicketChannelId: ticketChannelId,
       submittedAt: new Date().toISOString(),
     };
 
-    saveLeadBackup(payload);
+    const backupPayload = { ...payload };
+    delete backupPayload.referralCode;
+    saveLeadBackup(backupPayload);
 
     const [webhookResult, projectResult] = await Promise.all([
       fireWebhook(payload),

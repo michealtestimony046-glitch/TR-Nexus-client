@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { saveSession } from "../auth.js";
+import { saveReferralOnAccount, saveSession } from "../auth.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { getStoredReferralCode } from "../referral.js";
 
 function safeReturnTarget(value) {
   const candidate = String(value || "/portal");
@@ -48,8 +49,12 @@ export default function AuthCallback() {
     }
 
     saveSession({ token, name, email, expiresAt: Number(expiresAt) });
-    refresh();
-    navigate(returnTo, { replace: true });
+    saveReferralOnAccount(getStoredReferralCode(), token)
+      .catch(() => {})
+      .finally(() => {
+        refresh();
+        navigate(returnTo, { replace: true });
+      });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
