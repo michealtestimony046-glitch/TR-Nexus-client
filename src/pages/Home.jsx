@@ -659,6 +659,35 @@ export default function Home() {
       </section>
 
       {/* ══════════════════════════════════════════════
+          PLAY TESTING VIDEO PREVIEW — external reference
+      ══════════════════════════════════════════════ */}
+      <section className="home-training" aria-labelledby="home-training-title">
+        <div className="home-training-inner">
+          <div className="home-training-copy">
+            <div className="section-tag">// External walkthrough</div>
+            <h2 id="home-training-title">See a Play testing setup walkthrough.</h2>
+            <p>
+              Preview the video you shared on the homepage. It is a third-party AppTesterHub walkthrough, not a T&amp;R Labs tutorial; its screens or steps may be dated. Always check Google’s current guidance before you act.
+            </p>
+            <div className="home-training-links">
+              <a href="https://support.google.com/googleplay/android-developer/answer/14151465?hl=en" target="_blank" rel="noopener noreferrer">Current Google Play guidance ↗</a>
+              <Link to="/blog">More launch guides →</Link>
+            </div>
+          </div>
+          <div className="video-frame home-training-frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/luJyBm835-w"
+              title="Third-party walkthrough for setting up Google Play closed testing"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════
           SECTION 3 — STATS
       ══════════════════════════════════════════════ */}
       <section style={{ padding:"0 24px 80px", background:"#050810" }}>

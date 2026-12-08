@@ -1202,3 +1202,23 @@ section { padding: 90px 0; position: relative; }
 @media (prefers-reduced-motion: reduce) {
   .faq-item, .comparison-choose { scroll-behavior: auto; transition: none; }
 }
+
+
+/* HOME PAGE: supplied external Play testing video preview */
+.home-training { padding: 78px 24px; border-top: 1px solid rgba(56,189,248,.08); border-bottom: 1px solid rgba(56,189,248,.08); background: radial-gradient(ellipse at 85% 35%, rgba(56,189,248,.09), transparent 42%), #03050d; }
+.home-training-inner { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); gap: 44px; align-items: center; max-width: 1100px; margin: 0 auto; }
+.home-training-copy .section-tag { color: #38bdf8; font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase; margin-bottom: 12px; }
+.home-training-copy h2 { margin: 0 0 14px; color: #f1f5f9; font-size: clamp(28px, 4vw, 42px); line-height: 1.1; letter-spacing: -.035em; }
+.home-training-copy p { margin: 0; max-width: 500px; color: #94a3b8; font-size: 14px; line-height: 1.8; }
+.home-training-links { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 22px; }
+.home-training-links a { color: #7dd3fc; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.home-training-links a:hover { color: #e0f2fe; }
+.home-training-frame { margin: 0; border-color: rgba(56,189,248,.32); border-radius: 16px; box-shadow: 0 28px 80px -38px rgba(56,189,248,.35); }
+@media (max-width: 760px) {
+  .home-training { padding: 58px 20px; }
+  .home-training-inner { grid-template-columns: 1fr; gap: 26px; }
+  .home-training-copy h2 { max-width: 600px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-training-links a { transition: none; }
+}
