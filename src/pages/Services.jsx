@@ -71,11 +71,12 @@ const COMPARISON_ROWS = [
   { feature: "Tester group", values: ["12 real testers", "20 real testers", "30 real testers"] },
   { feature: "Participation window", values: ["14 days", "14 days", "14 days"] },
   { feature: "Platform support", values: ["Android or iOS; Google Play closed testing and TestFlight support", "Includes Starter support", "Includes Intelligence support"] },
+  { feature: "Google Play support if more testing is needed", values: ["Continues through publication", "Continues through publication", "Continues through publication"] },
   { feature: "Participation verification", values: ["Included", "Included", "Included"] },
   { feature: "Feedback and QA", values: ["—", "Structured feedback, QA review, basic bug discovery", "Advanced QA and regression testing"] },
   { feature: "UX and compatibility", values: ["—", "UX friction analysis", "Device compatibility and user journey validation"] },
   { feature: "Reports", values: ["Basic completion report", "Bug discovery report and launch recommendations", "Detailed QA, release risk, and final readiness reports"] },
-  { feature: "Retesting after fixes", values: ["—", "—", "Included"] },
+  { feature: "QA retesting of fixes", values: ["—", "—", "Included"] },
   { feature: "Priority support", values: ["—", "Included", "Included"] },
   { feature: "Launch consultation call", values: ["—", "—", "Included"] },
 ];
@@ -201,7 +202,7 @@ export default function Services() {
         ))}
         <PackageComparison onChoose={setActive} />
         <p className="comparison-disclaimer">
-          T&amp;R Labs supports your testing and publication journey. Google independently decides production access and app approval; completing a testing period does not guarantee either outcome. <Link to="/faq">Read the FAQ</Link> or <Link to="/contact">contact us before starting</Link>.
+          For Google Play engagements, testing support continues through publication, including further test cycles if needed. Each 14-day period is a participation window, not a promise of Google's decision or timeline. Google independently decides production access and app approval. <Link to="/faq">Read the FAQ</Link> or <Link to="/contact">contact us before starting</Link>.
         </p>
       </div>
 

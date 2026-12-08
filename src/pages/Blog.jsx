@@ -58,7 +58,7 @@ export default function Blog() {
                 A replacement can help restore the group, but that person needs their own uninterrupted qualifying period. Prompt follow-up matters because a late replacement may push out the date when 12 people qualify together. That is one reason founders often prefer to have someone coordinate reminders, check participation, and help respond when a tester disappears.
               </p>
               <p>
-                We support tester coordination and replacement follow-up. Our commitment is to support you through the publication process; Google independently decides production access, approval, and review timing.
+                For Google Play testing engagements, T&amp;R Labs guarantees continued tester coordination and further testing cycles when needed until the app is published. Google independently decides production access, approval, and review timing; our guarantee is continued testing support, not control over Google's decision.
               </p>
               <a className="inline-source" href={GOOGLE_REQUIREMENTS} target="_blank" rel="noopener noreferrer">See Google’s testing and application guidance ↗</a>
             </article>

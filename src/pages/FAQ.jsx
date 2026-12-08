@@ -56,7 +56,7 @@ const FAQS = [
     question: "What does T&R Labs mean by support through publication?",
     answer: (
       <>
-        We stay available to support your testing and publication journey, including tester coordination and guidance on testing-related next steps if Google requests more testing. That is a support commitment, not a promise of Google's decision, approval, or review timeline. The exact testing work and deliverables remain those of the package or scope you choose.
+        For engagements that include Google Play closed testing, we guarantee continued tester coordination and additional testing cycles when needed until your app is published. Those additional Google Play cycles are included in the purchased service. This guarantees T&amp;R Labs's continued work, not Google's decision, production access, approval, or timeline. Google independently decides whether and when an app is published.
       </>
     ),
   },

@@ -6,8 +6,8 @@ const TOS_CONTENT = [
     body: "T&R Labs provides technical operations services including QA testing, app stability testing, Google Play closed testing participation, technical audits, MVP development, performance optimization, software engineering support, and operational consultations. Service availability may vary depending on operational capacity and project requirements.",
   },
   {
-    title: "2. No Guarantee of Platform Approval or Ranking",
-    body: "While we provide testing, optimization, and operational support, T&R Labs does not guarantee Google Play approval, App Store approval, ranking placement, downloads, revenue growth, platform visibility, or user retention outcomes. Final platform decisions remain under the control of Google, Apple, Amazon, or other third-party platforms.",
+    title: "2. Guaranteed Google Play Testing Support Until Publication",
+    body: "For engagements that include Google Play closed testing, T&R Labs guarantees continued tester coordination and testing support until the app is published on Google Play. If an earlier test cycle or production-access application does not lead to publication, we will continue supporting additional testing cycles as needed and will not end testing support solely because an earlier attempt was unsuccessful. The additional Google Play testing cycles needed to continue this engagement are included in the purchased service. This is a guarantee of T&R Labs's continued service—not a guarantee that Google will grant production access, approve or publish the app, or do so by a particular date. Google alone makes those decisions. The client must provide updated working builds, maintain required account access, respond to requests, and address app or policy issues.",
   },
   {
     title: "3. Testing Limitations",
@@ -31,7 +31,7 @@ const TOS_CONTENT = [
   },
   {
     title: "8. Limitation of Liability",
-    body: "T&R Labs shall not be held liable for platform rejection, lost revenue, indirect damages, data loss caused by third-party systems, deployment decisions made by clients, or service interruptions outside our control. All services are provided on a best-effort operational basis.",
+    body: "T&R Labs shall not be held liable for a platform's independent decision to reject an app or delay publication, lost revenue, indirect damages, data loss caused by third-party systems, deployment decisions made by clients, or service interruptions outside our control. This limitation does not cancel the continued testing-support commitment in Section 2. Other services are delivered within their agreed scope.",
   },
   {
     title: "9. Operational Access",

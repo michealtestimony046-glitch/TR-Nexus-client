@@ -1222,3 +1222,38 @@ section { padding: 90px 0; position: relative; }
 @media (prefers-reduced-motion: reduce) {
   .home-training-links a { transition: none; }
 }
+
+/* HOMEPAGE: continued testing support through publication */
+.publication-promise {
+  padding: 30px 24px;
+  border-top: 1px solid rgba(56,189,248,.18);
+  border-bottom: 1px solid rgba(56,189,248,.18);
+  background: radial-gradient(ellipse at 12% 50%, rgba(56,189,248,.13), transparent 48%), linear-gradient(110deg, #07101d, #050810 65%);
+}
+.publication-promise-inner {
+  max-width: 1100px; margin: 0 auto; display: grid;
+  grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center;
+}
+.publication-promise .section-tag {
+  margin-bottom: 8px; color: #38bdf8; font: 700 10px 'JetBrains Mono', monospace;
+  letter-spacing: .18em; text-transform: uppercase;
+}
+.publication-promise h2 {
+  margin: 0 0 9px; color: #f1f5f9; font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.18; letter-spacing: -.025em;
+}
+.publication-promise p {
+  max-width: 790px; margin: 0; color: #94a3b8; font-size: 14px; line-height: 1.7;
+}
+.publication-promise-link {
+  padding: 12px 17px; border: 1px solid rgba(56,189,248,.42); border-radius: 9px;
+  background: rgba(56,189,248,.09); color: #bae6fd; font: inherit; font-size: 13px;
+  font-weight: 700; white-space: nowrap; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.publication-promise-link:hover { background: rgba(56,189,248,.17); border-color: #38bdf8; }
+.publication-promise-link:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .publication-promise { padding: 25px 20px; }
+  .publication-promise-inner { grid-template-columns: 1fr; gap: 17px; }
+  .publication-promise-link { justify-self: start; white-space: normal; }
+}

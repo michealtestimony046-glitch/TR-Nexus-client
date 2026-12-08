@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import LegalModal from "../components/LegalModal.jsx";
 
 /* ─── ALL STYLES (keyframes + responsive) ─────────────────────────────────── */
 const ALL_STYLES = `
@@ -439,6 +440,9 @@ const STEPS = [
 /* ─── MAIN COMPONENT ─────────────────────────────────────────────────────── */
 export default function Home() {
   const { session } = useAuth();
+  const [showLegal, setShowLegal] = useState(false);
+  const [legalTab, setLegalTab] = useState("tos");
+  const openTerms = () => { setLegalTab("tos"); setShowLegal(true); };
   const row1 = REVIEWS.slice(0, 21);
   const row2 = REVIEWS.slice(21);
 
@@ -590,6 +594,17 @@ export default function Home() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M12 5v14M5 12l7 7 7-7"/>
           </svg>
+        </div>
+      </section>
+
+      <section className="publication-promise" aria-labelledby="publication-promise-title">
+        <div className="publication-promise-inner">
+          <div>
+            <div className="section-tag">// Our commitment</div>
+            <h2 id="publication-promise-title">Guaranteed Google Play testing support through publication.</h2>
+            <p>For Google Play testing engagements, T&amp;R continues coordinating testers and running further test cycles when needed until your app is published. Additional cycles are included in the service. Google independently controls approval and timing; our guarantee is continued support, not Google's decision.</p>
+          </div>
+          <button className="publication-promise-link" type="button" onClick={openTerms}>Read our Terms of Service</button>
         </div>
       </section>
 
@@ -747,7 +762,7 @@ export default function Home() {
               Three Steps to Launch Ready
             </h2>
             <p style={{ color:"#475569", fontSize:16, maxWidth:440, margin:"0 auto" }}>
-              From intake to full QA report — fast, structured, and guaranteed.
+              From intake to QA report, with Google Play testing support through publication.
             </p>
           </div>
           <div className="how-grid">
@@ -947,6 +962,7 @@ export default function Home() {
             <span style={{ color:"#1e293b", fontSize:13 }}>
               © {new Date().getFullYear()} T&amp;R Labs. All rights reserved.
             </span>
+            <button type="button" className="legal-link" onClick={openTerms}>Terms of Service</button>
             <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10,
               color:"#1e293b", letterSpacing:"0.12em" }}>
               MOBILE QA · LAUNCH TESTING · APP RESCUE
@@ -954,6 +970,13 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      {showLegal && (
+        <LegalModal
+          tab={legalTab}
+          onClose={() => setShowLegal(false)}
+          onSwitchTab={setLegalTab}
+        />
+      )}
     </>
   );
 }
