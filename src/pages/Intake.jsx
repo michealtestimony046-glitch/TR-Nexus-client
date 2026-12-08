@@ -44,7 +44,7 @@ function redirectToDiscord() {
 async function fireWebhook(payload) {
   if (!WEBHOOK_URL) return { ok: false, reason: "no_webhook_configured" };
   const body = JSON.stringify({
-    username: "T/R Intake — Safety Net",
+    username: "T&R Labs Intake — Safety Net",
     content: "**New Lead Submission** — admin-leads",
     embeds: [
       {
@@ -62,7 +62,7 @@ async function fireWebhook(payload) {
           { name: "Service", value: payload.service, inline: false },
           { name: "Main Issue / Goal", value: payload.mainIssue || "—", inline: false },
         ],
-        footer: { text: "T/R Agency · Safety Net Webhook" },
+        footer: { text: "T&R Labs · Safety Net Webhook" },
         timestamp: payload.submittedAt,
       },
     ],
@@ -356,13 +356,13 @@ export default function Intake() {
       saveProject(payload, s.token),
     ]);
 
-    if (!webhookResult.ok) console.error("[T/R Intake] Webhook failed:", webhookResult.reason);
+    if (!webhookResult.ok) console.error("[T&R Labs Intake] Webhook failed:", webhookResult.reason);
 
     // ── CRITICAL FIX: only show success if the project ACTUALLY saved ───────
     // Previously this always ran regardless of success/failure, showing a
     // fake "TR-2026-XXXX" ID even when nothing was saved to the database.
     if (!projectResult?.ok || !projectResult?.project?.id) {
-      console.error("[T/R Intake] Project save failed:", projectResult?.error || "unknown error");
+      console.error("[T&R Labs Intake] Project save failed:", projectResult?.error || "unknown error");
 
       if (projectResult?.error === "Unauthorized.") {
         setSubmitError("Your session has expired. Please sign in again.");

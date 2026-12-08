@@ -18,9 +18,9 @@ export default defineConfig({
       },
       includeAssets: ['favicon.svg', 'logo.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'T/R Agency',
-        short_name: 'T/R Agency',
-        description: 'Premium QA Testing, Technical Audits, and Software Engineering for Global Startups.',
+        name: 'T&R Labs',
+        short_name: 'T&R Labs',
+        description: 'Real-user app testing, Google Play closed-testing support, TestFlight participation, and QA reports.',
         theme_color: '#0b0f19',
         background_color: '#0b0f19',
         display: 'standalone',

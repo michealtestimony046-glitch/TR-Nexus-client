@@ -34,7 +34,7 @@ async function sendDiscordAlert(title, description, color = 0xffaa00) {
   if (!webhookUrl) { console.warn("[whop/discord] VITE_DISCORD_WEBHOOK_URL is not configured"); return; }
   await fetch(webhookUrl, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "T/R Agency — Whop", embeds: [{ title, description: String(description).slice(0, 3900), color, timestamp: new Date().toISOString() }] }),
+    body: JSON.stringify({ username: "T&R Labs — Whop", embeds: [{ title, description: String(description).slice(0, 3900), color, timestamp: new Date().toISOString() }] }),
   }).then((response) => { if (!response.ok) console.error("[whop/discord] Discord returned", response.status); })
     .catch((error) => console.error("[whop/discord]", safeWebhookReason(error)));
 }

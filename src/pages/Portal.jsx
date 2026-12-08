@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import ChatModal from "../components/ChatModal.jsx";
+import { getProjectTiming } from "../project-timing.js";
 
 async function fetchProjects() {
   const s = getSession();
@@ -93,17 +94,6 @@ async function disconnectDiscord() {
   return res.json();
 }
 
-const DELIVERY = {
-  "48-Hour App Health Scan": "48 hours",
-  "Google Play Testing Compliance Service": "3–5 days",
-  "Growth Leak Report": "3–5 days",
-  "App Rescue Sprint": "7–14 days",
-  "MVP Build Sprint": "14–21 days",
-  "Performance Upgrade System": "7–10 days",
-  "App Stability Shield": "Ongoing",
-  "Growth Support Layer": "Ongoing",
-};
-
 const STATUS_CONFIG = {
   active:                 { label: "ACTIVE — Team Notified",   color: "#38bdf8", pulse: true  },
   "in-analysis":          { label: "IN ANALYSIS",              color: "#a78bfa", pulse: true  },
@@ -127,7 +117,7 @@ function timelineSteps(project) {
       statusDone: ["active","in-analysis","pending-delivery","completed","pending-cancellation","cancelled"],
     },
     {
-      label: "Request received by T/R Agency",
+      label: "Request received by T&R Labs",
       detail: "Our operations team has been notified.",
       doneAfter: 5000,
       statusDone: ["active","in-analysis","pending-delivery","completed","pending-cancellation","cancelled"],
@@ -166,7 +156,7 @@ function timelineSteps(project) {
     },
     {
       label: "Project completed",
-      detail: "Delivery accepted. Thank you for working with T/R Agency!",
+      detail: "Delivery accepted. Thank you for working with T&R Labs!",
       doneAfter: Infinity,
       statusDone: ["completed"],
     },
@@ -290,7 +280,7 @@ function Timeline({ project }) {
 }
 
 function StatsRow({ project }) {
-  const delivery = DELIVERY[project.service] || "3–7 days";
+  const timing = getProjectTiming(project.service);
   return (
     <div className="portal-stats">
       <div className="portal-stat">
@@ -304,8 +294,8 @@ function StatsRow({ project }) {
       </div>
       <div className="portal-stat-div" />
       <div className="portal-stat">
-        <div className="portal-stat-val">{delivery}</div>
-        <div className="portal-stat-lbl">Est. Delivery</div>
+        <div className="portal-stat-val">{timing.value}</div>
+        <div className="portal-stat-lbl">{timing.label}</div>
       </div>
     </div>
   );
@@ -319,7 +309,7 @@ function TrustBlock() {
         {[
           { icon: "🔒", label: "Your project is private and encrypted" },
           { icon: "⚡", label: "Average first response under 2 hours" },
-          { icon: "🛡️", label: "Protected under T/R Agency client agreement" },
+          { icon: "🛡️", label: "Protected under T&R Labs client agreement" },
           { icon: "🌐", label: "Ops team active across USA · UK · NG" },
         ].map((item, i) => (
           <div key={i} className="portal-trust-item">
@@ -998,7 +988,7 @@ export default function Portal() {
                         border: "1px solid #4ade8033", background: "#4ade8011",
                         color: "#4ade80", fontSize: 13, fontWeight: 700, textAlign: "center",
                       }}>
-                        ✓ Project Completed — Thank you for working with T/R Agency
+                        ✓ Project Completed — Thank you for working with T&R Labs
                       </div>
                     )}
                     {active.status === "cancelled" && (

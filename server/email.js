@@ -2,8 +2,8 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const FROM = process.env.FROM_EMAIL || "T/R Agency <onboarding@resend.dev>";
-const REPLY_TO = "tragency.ops@proton.me";
+const FROM = process.env.FROM_EMAIL || "T&R Labs <onboarding@resend.dev>";
+const REPLY_TO = "support@trlabs.tech";
 
 export async function sendVerificationEmail(email, code) {
   const { error } = await resend.emails.send({
@@ -19,7 +19,7 @@ export async function sendVerificationEmail(email, code) {
     <tr><td align="center">
       <table width="100%" style="max-width:520px;background:#0f1525;border:1px solid rgba(56,189,248,0.2);border-radius:16px;padding:40px;">
         <tr><td>
-          <p style="margin:0 0 8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#38bdf8;letter-spacing:0.15em;text-transform:uppercase;">// T/R Agency Operational Access</p>
+          <p style="margin:0 0 8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#38bdf8;letter-spacing:0.15em;text-transform:uppercase;">// T&R Labs Operational Access</p>
           <h1 style="margin:0 0 32px;font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#e6edf7;">Verify Your Access</h1>
           <p style="margin:0 0 24px;font-size:15px;color:#8b97ad;line-height:1.6;">Your verification code:</p>
           <div style="background:#0b0f19;border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:24px;text-align:center;margin-bottom:28px;">
@@ -28,7 +28,7 @@ export async function sendVerificationEmail(email, code) {
           <p style="margin:0 0 16px;font-size:14px;color:#8b97ad;line-height:1.6;">Enter this code to activate your operational access account. This code expires in <strong style="color:#e6edf7;">10 minutes</strong>.</p>
           <p style="margin:0 0 32px;font-size:13px;color:#5c6781;line-height:1.5;">If you did not request this access, you may ignore this email.</p>
           <hr style="border:none;border-top:1px solid rgba(56,189,248,0.1);margin:0 0 24px;">
-          <p style="margin:0;font-size:12px;color:#5c6781;">T/R Agency Operations · Check spam/promotions folder if email is delayed.</p>
+          <p style="margin:0;font-size:12px;color:#5c6781;">T&R Labs Operations · Check spam/promotions folder if email is delayed.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -53,7 +53,7 @@ export async function sendResetEmail(email, code) {
     <tr><td align="center">
       <table width="100%" style="max-width:520px;background:#0f1525;border:1px solid rgba(56,189,248,0.2);border-radius:16px;padding:40px;">
         <tr><td>
-          <p style="margin:0 0 8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#38bdf8;letter-spacing:0.15em;text-transform:uppercase;">// T/R Agency Operational Access</p>
+          <p style="margin:0 0 8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#38bdf8;letter-spacing:0.15em;text-transform:uppercase;">// T&R Labs Operational Access</p>
           <h1 style="margin:0 0 32px;font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#e6edf7;">Password Reset</h1>
           <p style="margin:0 0 24px;font-size:15px;color:#8b97ad;line-height:1.6;">Your password reset code:</p>
           <div style="background:#0b0f19;border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:24px;text-align:center;margin-bottom:28px;">
@@ -62,7 +62,7 @@ export async function sendResetEmail(email, code) {
           <p style="margin:0 0 16px;font-size:14px;color:#8b97ad;line-height:1.6;">Enter this code to reset your password. This code expires in <strong style="color:#e6edf7;">15 minutes</strong>.</p>
           <p style="margin:0 0 32px;font-size:13px;color:#5c6781;line-height:1.5;">If you did not request this reset, ignore this email.</p>
           <hr style="border:none;border-top:1px solid rgba(56,189,248,0.1);margin:0 0 24px;">
-          <p style="margin:0;font-size:12px;color:#5c6781;">T/R Agency Operations · Check spam/promotions folder if email is delayed.</p>
+          <p style="margin:0;font-size:12px;color:#5c6781;">T&R Labs Operations · Check spam/promotions folder if email is delayed.</p>
         </td></tr>
       </table>
     </td></tr>

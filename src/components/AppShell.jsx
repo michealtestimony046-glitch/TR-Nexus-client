@@ -60,9 +60,7 @@ function Brand() {
   return (
     <Link to="/" className="brand">
       <ChristmasBrandMark />
-      <span className="brand-text">
-        T<span className="slash">/</span>R Agency
-      </span>
+      <span className="brand-text">T&amp;R Labs</span>
     </Link>
   );
 }
@@ -245,69 +243,6 @@ export default function AppShell({ children }) {
           </NavLink>
         ))}
       </nav>
-
-      {/* ── AI Assistant pill — visible to everyone ── */}
-      <a
-        href="https://t.me/EvelynVerabot"
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{
-          position: "fixed", bottom: session && !isPortal ? 140 : 84, right: 16,
-          display: "flex", alignItems: "center", gap: 10,
-          padding: "10px 18px",
-          background: "rgba(6,12,26,0.55)",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)",
-          border: "1px solid rgba(56,189,248,0.2)",
-          borderRadius: 999,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(56,189,248,0.06), inset 0 1px 0 rgba(255,255,255,0.06)",
-          zIndex: 300,
-          textDecoration: "none",
-          transition: "all 0.2s",
-          cursor: "pointer",
-        }}
-        onMouseEnter={e => {
-          e.currentTarget.style.background = "rgba(56,189,248,0.12)";
-          e.currentTarget.style.borderColor = "rgba(56,189,248,0.4)";
-          e.currentTarget.style.transform = "translateY(-2px)";
-          e.currentTarget.style.boxShadow = "0 12px 40px rgba(0,0,0,0.5), 0 0 20px rgba(56,189,248,0.1)";
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.background = "rgba(6,12,26,0.55)";
-          e.currentTarget.style.borderColor = "rgba(56,189,248,0.2)";
-          e.currentTarget.style.transform = "";
-          e.currentTarget.style.boxShadow = "0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(56,189,248,0.06), inset 0 1px 0 rgba(255,255,255,0.06)";
-        }}
-      >
-        <div style={{
-          width: 28, height: 28, borderRadius: "50%",
-          background: "rgba(56,189,248,0.12)",
-          border: "1px solid rgba(56,189,248,0.25)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          flexShrink: 0,
-        }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.38-1 1.72V7h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h4V5.72A2 2 0 0 1 10 4a2 2 0 0 1 2-2z"/>
-            <circle cx="9" cy="14" r="1.5" fill="#38bdf8" stroke="none"/>
-            <circle cx="15" cy="14" r="1.5" fill="#38bdf8" stroke="none"/>
-          </svg>
-        </div>
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: "#e2e8f0", letterSpacing: "0.01em", lineHeight: 1.2 }}>
-            Ask AI Assistant
-          </div>
-          <div style={{ fontSize: 10, color: "#38bdf8", fontFamily: "'JetBrains Mono',monospace", letterSpacing: "0.08em" }}>
-            24/7 available
-          </div>
-        </div>
-        <div style={{
-          width: 6, height: 6, borderRadius: "50%",
-          background: "#4ade80",
-          boxShadow: "0 0 6px #4ade80",
-          flexShrink: 0,
-          animation: "live-blink 2s ease-in-out infinite",
-        }} />
-      </a>
 
       {/* ── Chat bubble (glass) — hidden on /portal ── */}
       {session && !isPortal && (

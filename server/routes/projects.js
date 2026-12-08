@@ -391,7 +391,7 @@ router.patch("/:id/cancel", async (req, res) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: "T/R Agency — System",
+          username: "T&R Labs — System",
           embeds: [{
             title: "⚠️ Project Cancellation Request",
             color: 0xffaa00,
@@ -594,7 +594,7 @@ router.post("/:id/messages", async (req, res) => {
     const message = {
       id: `msg-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
       sender: admin ? "admin" : "client",
-      senderName: admin ? "T/R Agency Team" : (senderName || user.name || "Client"),
+      senderName: admin ? "T&R Labs Team" : (senderName || user.name || "Client"),
       type,
       content,
       timestamp: new Date().toISOString(),

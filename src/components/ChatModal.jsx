@@ -338,7 +338,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
             Project Discussion
           </div>
           <div style={{ fontSize: 11, color: "#38bdf8", marginTop: 1, fontWeight: 500 }}>
-            T/R Agency Team · online
+            T&R Labs Team · online
           </div>
         </div>
 
@@ -393,7 +393,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
               No messages yet
             </div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,0.25)", lineHeight: 1.5 }}>
-              Start the conversation with the T/R Agency team
+              Start the conversation with the T&R Labs team
             </div>
           </div>
         ) : (
@@ -429,7 +429,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
                 }}>
                   {showName && (
                     <div style={{ fontSize: 11, fontWeight: 700, color: "#38bdf8", marginBottom: 4 }}>
-                      T/R Agency
+                      T&R Labs
                     </div>
                   )}
                   {msg.type === "text" && (
@@ -641,7 +641,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
                 value={text}
                 onChange={e => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                placeholder="Message T/R Agency…"
+                placeholder="Message T&R Labs…"
                 rows={1}
                 style={{
                   flex: 1, background: "transparent", border: "none", outline: "none",

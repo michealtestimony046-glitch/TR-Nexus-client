@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
 /* ─── ALL STYLES (keyframes + responsive) ─────────────────────────────────── */
 const ALL_STYLES = `
@@ -165,6 +166,29 @@ const PI = {
   producthunt: <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13.604 8.4h-3.405V12h3.405c.993 0 1.801-.808 1.801-1.8 0-.993-.808-1.8-1.801-1.8zM12 0C5.372 0 0 5.372 0 12s5.372 12 12 12 12-5.372 12-12S18.628 0 12 0zm1.604 14.4h-3.405V18H7.8V6h5.804c2.319 0 4.2 1.881 4.2 4.2 0 2.319-1.881 4.2-4.2 4.2z"/></svg>,
 };
 
+const MonoIcon = ({ children, size = 18 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    {children}
+  </svg>
+);
+
+const PLATFORM_ICONS = {
+  "Google Play": <MonoIcon><path d="M5 3.8v16.4L19 12 5 3.8Z"/><path d="m5 3.8 9.2 5.4M5 20.2l9.2-5.4M14.2 9.2 19 12l-4.8 2.8"/></MonoIcon>,
+  "App Store": <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.23c.02 2.1 1.84 2.8 1.86 2.81-.02.05-.29 1.02-.96 2.02-.58.86-1.19 1.71-2.15 1.73-.94.02-1.24-.56-2.31-.56-1.08 0-1.42.54-2.31.58-.93.04-1.64-.93-2.22-1.78-1.2-1.74-2.11-4.91-.88-7.06.61-1.07 1.7-1.75 2.88-1.77.9-.02 1.75.61 2.31.61.55 0 1.59-.75 2.68-.64.46.02 1.74.19 2.57 1.43-.07.04-1.54.9-1.52 2.63ZM14.6 6.95c.48-.58.8-1.38.71-2.18-.69.03-1.53.46-2.03 1.04-.45.52-.84 1.33-.73 2.11.77.06 1.56-.39 2.05-.97Z"/></svg>,
+  TestFlight: <MonoIcon><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5M7 7l3.5 3.5M13.5 13.5 17 17M17 7l-3.5 3.5M10.5 13.5 7 17"/></MonoIcon>,
+  Firebase: <MonoIcon><path d="m12 2 3.1 6.1 3.4-2.1-2.4 13.1L12 22 7.9 19 5.5 6l3.3 2.1L12 2Z"/><path d="m5.5 6 6.5 9 6.5-9"/></MonoIcon>,
+  Discord: <MonoIcon><path d="M7.2 6.2A15.3 15.3 0 0 1 12 5.4c1.7 0 3.3.3 4.8.8l1.7 10a14 14 0 0 1-3.2 1.6l-.8-1.4M7.2 6.2l-1.7 10a14 14 0 0 0 3.2 1.6l.8-1.4M8.8 14.7c1.9.8 4.5.8 6.4 0M9 11.2h.01M15 11.2h.01"/></MonoIcon>,
+  Replit: <MonoIcon><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m3 7 9 5 9-5M12 12v10M7.5 4.5l9 5"/></MonoIcon>,
+};
+
+const SERVICE_ICONS = {
+  users: <MonoIcon size={28}><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19M16 5.2a3 3 0 0 1 0 5.7M17 13.2a4.2 4.2 0 0 1 3.5 4.1V19"/></MonoIcon>,
+  report: <MonoIcon size={28}><path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 13h6M8 17h6"/></MonoIcon>,
+  shield: <MonoIcon size={28}><path d="M12 3 20 6v5.5c0 4.7-3.3 8.2-8 9.5-4.7-1.3-8-4.8-8-9.5V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></MonoIcon>,
+  tools: <MonoIcon size={28}><path d="M14.5 6.5a4 4 0 0 0-5.2 5.2l-5.6 5.6a2 2 0 0 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.2-5.2L15 11l-2-2 1.5-2.5Z"/><path d="m16 4 4 4"/></MonoIcon>,
+};
+
 const AVATAR_COLORS = [
   ["#1e3a5f","#38bdf8"],["#1a2e1a","#4ade80"],["#3b1f1f","#f87171"],
   ["#2d1f3b","#c084fc"],["#1f2d3b","#60a5fa"],["#3b2d1a","#fb923c"],
@@ -267,12 +291,12 @@ function MarqueeRow({ reviews, dir="left", speed=48 }) {
 
 /* ─── PHONE MOCKUP ────────────────────────────────────────────────────────── */
 const TESTS = [
-  { label:"Performance Testing",  result:"PASS",    color:"#4ade80", delay:0.4 },
-  { label:"UI/UX Validation",     result:"PASS",    color:"#4ade80", delay:0.9 },
+  { label:"Tester Participation", result:"14 days", color:"#4ade80", delay:0.4 },
+  { label:"UX Friction Review",   result:"PASS",    color:"#4ade80", delay:0.9 },
   { label:"Bug Discovery",        result:"12 found",color:"#fb923c", delay:1.4 },
-  { label:"Device Compat.",       result:"PASS",    color:"#4ade80", delay:1.9 },
-  { label:"Security Scan",        result:"PASS",    color:"#4ade80", delay:2.4 },
-  { label:"Launch Readiness",     result:"✓ Ready", color:"#38bdf8", delay:2.9 },
+  { label:"Device Compatibility", result:"PASS",    color:"#4ade80", delay:1.9 },
+  { label:"Regression Testing",   result:"PASS",    color:"#4ade80", delay:2.4 },
+  { label:"Launch Readiness",     result:"Ready",   color:"#38bdf8", delay:2.9 },
 ];
 
 function PhoneMockup() {
@@ -288,14 +312,14 @@ function PhoneMockup() {
       <div className="badge-br" style={{ position:"absolute", bottom:80, right:-70, zIndex:10,
         background:"rgba(10,16,30,0.92)", border:"1px solid rgba(212,175,106,0.3)", borderRadius:14,
         padding:"10px 14px", backdropFilter:"blur(16px)", animation:"badge-float-b 4.5s ease-in-out infinite" }}>
-        <div style={{ fontSize:10, color:"#d4af6a", fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Response</div>
-        <div style={{ fontSize:22, fontWeight:900, color:"#fff", letterSpacing:"-0.04em" }}>&lt;48hr</div>
+        <div style={{ fontSize:10, color:"#d4af6a", fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Tester Window</div>
+        <div style={{ fontSize:22, fontWeight:900, color:"#fff", letterSpacing:"-0.04em" }}>14 days</div>
       </div>
       <div className="badge-ml" style={{ position:"absolute", top:"45%", left:-80, zIndex:10,
         background:"rgba(10,16,30,0.92)", border:"1px solid rgba(74,222,128,0.3)", borderRadius:14,
         padding:"10px 14px", backdropFilter:"blur(16px)", animation:"badge-float-c 3.8s ease-in-out infinite" }}>
         <div style={{ fontSize:10, color:"#4ade80", fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:2 }}>Real Testers</div>
-        <div style={{ fontSize:22, fontWeight:900, color:"#fff", letterSpacing:"-0.04em" }}>30+</div>
+        <div style={{ fontSize:22, fontWeight:900, color:"#fff", letterSpacing:"-0.04em" }}>12–30</div>
       </div>
 
       {/* Phone frame */}
@@ -316,7 +340,8 @@ function PhoneMockup() {
           padding:"14px 18px 8px", fontSize:10, color:"rgba(255,255,255,0.5)", fontFamily:"'JetBrains Mono',monospace" }}>
           <span>9:41</span>
           <div style={{ display:"flex", gap:4, alignItems:"center" }}>
-            <span>▂▄▆</span><span>📶</span>
+            <svg aria-hidden="true" width="14" height="12" viewBox="0 0 20 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 4c4.7-4 11.3-4 16 0M5 7c3-2.5 7-2.5 10 0M8.5 10c1-.8 2-.8 3 0"/><circle cx="10" cy="12" r=".7" fill="currentColor" stroke="none"/></svg>
+            <svg aria-hidden="true" width="14" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M1 10h2v2H1zm4-3h2v5H5zm4-3h2v8H9zm4-3h2v11h-2z"/></svg>
           </div>
         </div>
 
@@ -325,7 +350,7 @@ function PhoneMockup() {
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
             <div>
               <div style={{ fontSize:11, color:"#38bdf8", fontWeight:700, letterSpacing:"0.1em",
-                fontFamily:"'JetBrains Mono',monospace", textTransform:"uppercase" }}>T/R QA</div>
+                fontFamily:"'JetBrains Mono',monospace", textTransform:"uppercase" }}>T&amp;R Labs</div>
               <div style={{ fontSize:14, fontWeight:800, color:"#f1f5f9", letterSpacing:"-0.02em" }}>Launch Report</div>
             </div>
             <div style={{ display:"flex", alignItems:"center", gap:5,
@@ -368,10 +393,10 @@ function PhoneMockup() {
                   background: i===5 ? "rgba(56,189,248,0.15)" : "rgba(74,222,128,0.12)",
                   display:"flex",alignItems:"center",justifyContent:"center",
                   animation:`check-pop 0.4s cubic-bezier(.34,1.56,.64,1) ${t.delay+0.1}s both` }}>
-                  {i===5
-                    ? <span style={{fontSize:8,color:"#38bdf8"}}>✦</span>
-                    : <span style={{fontSize:8,color:"#4ade80"}}>✓</span>
-                  }
+                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none"
+                    stroke={i===5 ? "#38bdf8" : "#4ade80"} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 12 4 4L19 6" />
+                  </svg>
                 </div>
                 <span style={{ fontSize:11,color:"#94a3b8",fontWeight:500 }}>{t.label}</span>
               </div>
@@ -398,21 +423,22 @@ function PhoneMockup() {
 
 /* ─── SERVICE SNAP CARDS ─────────────────────────────────────────────────── */
 const SNAP_CARDS = [
-  { icon:"🛡️", title:"App Rescue",         desc:"Emergency fixes for broken or crashing apps — 7-day sprint." },
-  { icon:"🔍", title:"QA Testing",          desc:"30 real human testers. Deep bug reports before you launch." },
-  { icon:"📋", title:"Technical Audit",     desc:"Code quality, security, and architecture deep-dive." },
-  { icon:"⚡", title:"Performance Boost",   desc:"Speed, stability, and retention improvements — guaranteed." },
+  { icon:SERVICE_ICONS.users, title:"Launch Validation Starter", desc:"12 real testers, a 14-day testing participation window, Google Play closed-testing or TestFlight support, verification, and a basic completion report." },
+  { icon:SERVICE_ICONS.report, title:"Launch Intelligence", desc:"20 testers plus structured feedback, QA and bug review, UX friction analysis, launch recommendations, and priority support." },
+  { icon:SERVICE_ICONS.shield, title:"Launch Assurance", desc:"30 testers with advanced, regression, and device-compatibility testing, retesting, risk assessment, consultation, and a final readiness report." },
+  { icon:SERVICE_ICONS.tools, title:"Custom QA Solutions", desc:"A tailored scope for automation, performance, security, accessibility, continuous QA, MVP development, or product rescue." },
 ];
 
 /* ─── HOW IT WORKS ───────────────────────────────────────────────────────── */
 const STEPS = [
-  { n:"01", icon:"📝", title:"Submit Intake",    desc:"Fill our 3-minute intake. Tell us your app, platform, and what needs testing." },
-  { n:"02", icon:"🔬", title:"Deep Analysis",    desc:"Our QA team assigns 12–30 real testers and begins structured testing within 24 hours." },
-  { n:"03", icon:"📊", title:"Report & Launch",  desc:"Receive a detailed QA report with findings, fixes, and a launch readiness verdict." },
+  { n:"01", icon:<MonoIcon size={25}><path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></MonoIcon>, title:"Choose a package", desc:"Select the testing tier or custom QA service that fits your app, platform, release goals, and the level of review you need." },
+  { n:"02", icon:<MonoIcon size={25}><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19M16 5.2a3 3 0 0 1 0 5.7M17 13.2a4.2 4.2 0 0 1 3.5 4.1V19"/></MonoIcon>, title:"Coordinate testing", desc:"We organize the selected testing work. For Google Play closed testing, support centers on tester participation and verification; Google makes all approval decisions." },
+  { n:"03", icon:<MonoIcon size={25}><path d="M5 19V5M5 19h15"/><path d="m8 15 3-4 3 2 5-7"/><path d="M16 6h3v3"/></MonoIcon>, title:"Review results", desc:"Receive the report, findings, and next steps included with your package. Launch Assurance also includes retesting after fixes and a final readiness report." },
 ];
 
 /* ─── MAIN COMPONENT ─────────────────────────────────────────────────────── */
 export default function Home() {
+  const { session } = useAuth();
   const row1 = REVIEWS.slice(0, 21);
   const row2 = REVIEWS.slice(21);
 
@@ -484,19 +510,18 @@ export default function Home() {
             <h1 style={{ fontSize:"clamp(40px,5.5vw,72px)", fontWeight:900, lineHeight:1.03,
               letterSpacing:"-0.035em", margin:"0 0 22px", color:"#f8fafc",
               animation:"fade-up 0.7s ease 0.1s both" }}>
-              Your App. Fixed.<br />
+              Launch Your App<br />
               <span style={{ background:"linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #d4af6a 100%)",
                 backgroundSize:"200% 200%", animation:"gradient-text 5s ease infinite",
                 WebkitBackgroundClip:"text", backgroundClip:"text", color:"transparent" }}>
-                Fast. Guaranteed.
+                With Confidence.
               </span>
             </h1>
 
             {/* Subhead */}
             <p style={{ fontSize:"clamp(16px,1.6vw,19px)", color:"#64748b", margin:"0 0 0",
               maxWidth:500, lineHeight:1.7, animation:"fade-up-d2 0.9s ease 0.1s both" }}>
-              Elite QA testing, app rescue, and launch readiness for global startups.{" "}
-              <strong style={{ color:"#94a3b8", fontWeight:600 }}>Ship with confidence</strong> — not guesswork.
+              Human-led app testing, Google Play closed-testing support, TestFlight participation, and clear QA reports for teams preparing to launch.
             </p>
 
             {/* CTAs */}
@@ -540,14 +565,14 @@ export default function Home() {
               </div>
               <div>
                 <div style={{ fontSize:13, fontWeight:700, color:"#e2e8f0" }}>40+ founders trust us</div>
-                <div style={{ fontSize:11, color:"#475569" }}>Across 🇺🇸 🇬🇧 🇳🇬 and beyond</div>
+                <div style={{ fontSize:11, color:"#475569" }}>USA, UK, Nigeria, and beyond</div>
               </div>
               <div style={{ width:1, height:28, background:"rgba(255,255,255,0.08)", margin:"0 4px" }} />
-              <Link to="/login" style={{ fontSize:13, color:"#475569", textDecoration:"none",
+              <Link to={session ? "/portal" : "/login"} style={{ fontSize:13, color:"#475569", textDecoration:"none",
                 transition:"color .15s", fontWeight:500 }}
                 onMouseEnter={e=>{e.currentTarget.style.color="#38bdf8";}}
                 onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
-                Already a client? Sign in →
+                {session ? "Already a client? Open your portal →" : "Already a client? Sign in →"}
               </Link>
             </div>
           </div>
@@ -578,18 +603,11 @@ export default function Home() {
             letterSpacing:"0.18em", textTransform:"uppercase", margin:"0 0 18px",
             fontFamily:"'JetBrains Mono',monospace" }}>Tested & launched on</p>
           <div className="trust-strip">
-            {[
-              { name:"Google Play", icon:"🤖" },
-              { name:"App Store",   icon:"🍎" },
-              { name:"TestFlight",  icon:"✈️" },
-              { name:"Firebase",    icon:"🔥" },
-              { name:"Discord",     icon:"💬" },
-              { name:"Replit",      icon:"🔷" },
-            ].map((p,i) => (
-              <div key={i} style={{ display:"flex", alignItems:"center", gap:7,
-                color:"#334155", fontSize:13, fontWeight:600, transition:"color .2s" }}>
-                <span style={{ fontSize:16 }}>{p.icon}</span>
-                <span>{p.name}</span>
+            {["Google Play", "App Store", "TestFlight", "Firebase", "Discord", "Replit"].map((name) => (
+              <div key={name} style={{ display:"flex", alignItems:"center", gap:7,
+                color:"#64748b", fontSize:13, fontWeight:600, transition:"color .2s" }}>
+                <span style={{ display:"inline-flex", color:"#64748b" }}>{PLATFORM_ICONS[name]}</span>
+                <span>{name}</span>
               </div>
             ))}
           </div>
@@ -609,7 +627,7 @@ export default function Home() {
               Built for Founders Who Ship
             </h2>
             <p style={{ color:"#475569", fontSize:17, maxWidth:480, margin:"0 auto", lineHeight:1.7 }}>
-              End-to-end quality assurance so your app launches clean, stays stable, and keeps users.
+              Choose real-user testing, launch feedback, or a scoped QA engagement before you release.
             </p>
           </div>
           <div className="svc-snap-grid">
@@ -631,7 +649,7 @@ export default function Home() {
                 <div style={{ position:"absolute", top:0, right:0, width:80, height:80,
                   background:"radial-gradient(circle at 80% 20%, rgba(56,189,248,0.08), transparent 70%)",
                   pointerEvents:"none" }} />
-                <div style={{ fontSize:30, marginBottom:16 }}>{c.icon}</div>
+                <div style={{ display:"flex", color:"#64748b", marginBottom:16 }}>{c.icon}</div>
                 <h3 style={{ margin:"0 0 10px", fontSize:17, fontWeight:800, color:"#e2e8f0", letterSpacing:"-0.02em" }}>{c.title}</h3>
                 <p style={{ margin:0, color:"#475569", fontSize:13.5, lineHeight:1.65 }}>{c.desc}</p>
               </div>
@@ -649,8 +667,8 @@ export default function Home() {
             {[
               { num:"40+",    label:"Happy Clients",    sub:"and counting" },
               { num:"98%",    label:"Satisfaction Rate", sub:"across all packages" },
-              { num:"<48hr",  label:"First Response",    sub:"guaranteed" },
-              { num:"3",      label:"Continents",        sub:"USA · UK · Africa" },
+              { num:"24h",    label:"Custom QA Quote",   sub:"after scope review" },
+              { num:"Multi",  label:"Continents",        sub:"USA · UK · and beyond" },
             ].map((s,i) => (
               <div key={i} style={{ background:"#080d1a", padding:"32px 24px", textAlign:"center" }}>
                 <div style={{ fontFamily:"'JetBrains Mono',monospace",
@@ -677,7 +695,7 @@ export default function Home() {
             What Founders Are Saying
           </h2>
           <p style={{ color:"#475569", fontSize:16, maxWidth:440, margin:"0 auto", lineHeight:1.65 }}>
-            42 founders across 3 continents shipped with confidence using T/R Agency.
+            42 founders across multiple continents have shared their launch-testing experiences with T&amp;R Labs.
           </p>
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
@@ -721,7 +739,7 @@ export default function Home() {
                   <div style={{ width:56, height:56, borderRadius:16,
                     background:"rgba(56,189,248,0.08)", border:"1px solid rgba(56,189,248,0.18)",
                     display:"flex", alignItems:"center", justifyContent:"center",
-                    margin:"0 auto 18px", fontSize:24 }}>
+                    margin:"0 auto 18px", color:"#7dd3fc" }}>
                     {s.icon}
                   </div>
                   <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11,
@@ -752,7 +770,7 @@ export default function Home() {
           <div style={{ display:"inline-flex", alignItems:"center", gap:6,
             padding:"6px 14px", borderRadius:999, marginBottom:28,
             border:"1px solid rgba(56,189,248,0.2)", background:"rgba(56,189,248,0.06)" }}>
-            <span style={{ fontSize:14 }}>🚀</span>
+            <MonoIcon size={16}><path d="M12 20v-8M7 20h10M8 12l4-8 4 8M5 9l2 3M19 9l-2 3"/></MonoIcon>
             <span style={{ fontSize:11, fontWeight:700, color:"#38bdf8",
               letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"'JetBrains Mono',monospace" }}>
               Free to start
@@ -760,7 +778,7 @@ export default function Home() {
           </div>
           <h2 style={{ fontSize:"clamp(32px,5vw,58px)", fontWeight:900, letterSpacing:"-0.035em",
             margin:"0 0 18px", color:"#f8fafc", lineHeight:1.08 }}>
-            Ready to rescue<br />your app?
+            Ready to validate<br />your app?
           </h2>
           <p style={{ color:"#475569", fontSize:17, margin:"0 0 44px", lineHeight:1.7,
             maxWidth:500, marginLeft:"auto", marginRight:"auto" }}>
@@ -791,8 +809,12 @@ export default function Home() {
           </div>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"center",
             gap:18, flexWrap:"wrap" }}>
-            {["🔒 Secure & Private","⚡ < 48hr Response","✅ No Commitment"].map((item,i) => (
-              <span key={i} style={{ fontSize:13, color:"#334155", fontWeight:500 }}>{item}</span>
+            {[
+              { label:"Secure & Private", icon:<MonoIcon size={15}><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></MonoIcon> },
+              { label:"Custom quote within 24 hours", icon:<MonoIcon size={15}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></MonoIcon> },
+              { label:"No Commitment", icon:<MonoIcon size={15}><path d="m5 12 4 4L19 6"/></MonoIcon> },
+            ].map((item,i) => (
+              <span key={i} style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:13, color:"#475569", fontWeight:500 }}>{item.icon}{item.label}</span>
             ))}
           </div>
         </div>
@@ -810,10 +832,10 @@ export default function Home() {
               <Link to="/" style={{ display:"flex", alignItems:"center", gap:10,
                 textDecoration:"none", marginBottom:14 }}>
                 <div style={{ display:"flex", alignItems:"center" }}>
-                  <img src="/logo.png" alt="T/R Agency" style={{ height:38, width:"auto", display:"block", borderRadius:8 }} />
+                  <img src="/logo.png" alt="T&R Labs" style={{ height:38, width:"auto", display:"block", borderRadius:8 }} />
                 </div>
                 <span style={{ fontWeight:800, fontSize:15, color:"#e2e8f0" }}>
-                  T<span style={{ color:"#38bdf8" }}>/</span>R Agency
+                  T&amp;R Labs
                 </span>
               </Link>
               <p style={{ margin:0, color:"#334155", fontSize:13, maxWidth:220, lineHeight:1.7 }}>
@@ -860,11 +882,11 @@ export default function Home() {
                 <div style={{ fontSize:11, fontWeight:700, color:"#334155",
                   textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Support</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
-                  <a href="mailto:tragency.ops@proton.me" style={{ color:"#475569", fontSize:14,
+                  <a href="mailto:support@trlabs.tech" style={{ color:"#475569", fontSize:14,
                     textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                     onMouseEnter={e=>{e.currentTarget.style.color="#38bdf8";}}
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
-                    tragency.ops@proton.me
+                    support@trlabs.tech
                   </a>
                   <Link to="/intake" style={{ color:"#475569", fontSize:14,
                     textDecoration:"none", transition:"color .15s", fontWeight:500 }}
@@ -888,7 +910,7 @@ export default function Home() {
             display:"flex", justifyContent:"space-between", alignItems:"center",
             flexWrap:"wrap", gap:12 }}>
             <span style={{ color:"#1e293b", fontSize:13 }}>
-              © {new Date().getFullYear()} T/R Agency. All rights reserved.
+              © {new Date().getFullYear()} T&amp;R Labs. All rights reserved.
             </span>
             <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10,
               color:"#1e293b", letterSpacing:"0.12em" }}>

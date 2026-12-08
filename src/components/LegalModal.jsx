@@ -3,11 +3,11 @@ import React, { useEffect } from "react";
 const TOS_CONTENT = [
   {
     title: "1. Service Scope",
-    body: "T/R Agency provides technical operations services including QA testing, app stability testing, Google Play closed testing participation, technical audits, MVP development, performance optimization, software engineering support, and operational consultations. Service availability may vary depending on operational capacity and project requirements.",
+    body: "T&R Labs provides technical operations services including QA testing, app stability testing, Google Play closed testing participation, technical audits, MVP development, performance optimization, software engineering support, and operational consultations. Service availability may vary depending on operational capacity and project requirements.",
   },
   {
     title: "2. No Guarantee of Platform Approval or Ranking",
-    body: "While we provide testing, optimization, and operational support, T/R Agency does not guarantee Google Play approval, App Store approval, ranking placement, downloads, revenue growth, platform visibility, or user retention outcomes. Final platform decisions remain under the control of Google, Apple, Amazon, or other third-party platforms.",
+    body: "While we provide testing, optimization, and operational support, T&R Labs does not guarantee Google Play approval, App Store approval, ranking placement, downloads, revenue growth, platform visibility, or user retention outcomes. Final platform decisions remain under the control of Google, Apple, Amazon, or other third-party platforms.",
   },
   {
     title: "3. Testing Limitations",
@@ -23,7 +23,7 @@ const TOS_CONTENT = [
   },
   {
     title: "6. Client Responsibility",
-    body: "Clients are responsible for providing accurate project information, maintaining lawful content and software, ensuring they have rights to submitted materials, and securing their own developer and platform accounts. T/R Agency is not responsible for misuse of third-party platforms or violations caused by client-provided materials.",
+    body: "Clients are responsible for providing accurate project information, maintaining lawful content and software, ensuring they have rights to submitted materials, and securing their own developer and platform accounts. T&R Labs is not responsible for misuse of third-party platforms or violations caused by client-provided materials.",
   },
   {
     title: "7. Communication Channels",
@@ -31,7 +31,7 @@ const TOS_CONTENT = [
   },
   {
     title: "8. Limitation of Liability",
-    body: "T/R Agency shall not be held liable for platform rejection, lost revenue, indirect damages, data loss caused by third-party systems, deployment decisions made by clients, or service interruptions outside our control. All services are provided on a best-effort operational basis.",
+    body: "T&R Labs shall not be held liable for platform rejection, lost revenue, indirect damages, data loss caused by third-party systems, deployment decisions made by clients, or service interruptions outside our control. All services are provided on a best-effort operational basis.",
   },
   {
     title: "9. Operational Access",
@@ -39,7 +39,7 @@ const TOS_CONTENT = [
   },
   {
     title: "10. Modifications",
-    body: "T/R Agency may update operational systems, pricing, workflows, or policies at any time to improve service quality and platform stability. Continued use of the platform indicates acceptance of updated terms.",
+    body: "T&R Labs may update operational systems, pricing, workflows, or policies at any time to improve service quality and platform stability. Continued use of the platform indicates acceptance of updated terms.",
   },
 ];
 
@@ -63,7 +63,7 @@ const PRIVACY_CONTENT = [
   },
   {
     title: "5. No Sale of User Data",
-    body: "T/R Agency does not sell, rent, or trade user information to third parties. Operational access is limited to authorized internal team members only.",
+    body: "T&R Labs does not sell, rent, or trade user information to third parties. Operational access is limited to authorized internal team members only.",
   },
   {
     title: "6. Cookies & Basic Analytics",

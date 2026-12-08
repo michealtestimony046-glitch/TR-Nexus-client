@@ -118,7 +118,7 @@ const res = await resetPassword(email, code, password);
         <div className="intake-form auth-form">
           <div className="form-head">
             <h3>{t.h}</h3>
-            <div className="modal-svc">// T/R Operational Access</div>
+            <div className="modal-svc">// T&amp;R Labs Operational Access</div>
           </div>
 
           {done ? (

@@ -5,7 +5,7 @@ export function ChristmasBrandMark() {
   const seasonal = CHRISTMAS_PROMO.christmasTheme;
   return (
     <span className={seasonal ? "brand-mark christmas-brand-mark" : "brand-mark"}>
-      <img src="/logo.png" alt="T/R Agency" />
+      <img src="/logo.png" alt="T&R Labs" />
       {seasonal && (
         <svg className="christmas-santa-cap" viewBox="0 0 30 24" aria-hidden="true">
           <path d="M3 18C6 8 13 3 24 3c-3 4-3 8 1 12l-4 4H5z" fill="#c9363e" />

@@ -263,6 +263,56 @@ section { padding: 90px 0; position: relative; }
 .mission-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
 .mission-card p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
 
+/* ABOUT — service detail and accurate timing */
+.about-longform, .about-timing, .about-process, .about-contact {
+  padding: 84px 0;
+  border-top: 1px solid var(--line);
+}
+.about-longform { background: var(--bg); }
+.about-longform-intro { max-width: 760px; margin-bottom: 36px; }
+.about-longform-intro h2, .about-timing h2, .about-contact h2 {
+  font-size: clamp(26px, 3.5vw, 38px); line-height: 1.15;
+  letter-spacing: -0.02em; margin: 0 0 14px; font-weight: 750;
+}
+.about-longform-intro p, .about-timing-copy p, .about-contact p {
+  color: var(--text-dim); font-size: 15px; line-height: 1.75; margin: 0 0 16px;
+}
+.about-service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.about-service-card {
+  padding: 24px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg-elev); transition: border-color .2s, transform .2s;
+}
+.about-service-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.about-service-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.about-service-top h3 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 750; }
+.about-service-top span { flex: 0 0 auto; color: var(--neon); font: 700 12px 'JetBrains Mono', monospace; text-transform: uppercase; }
+.about-service-card > p { color: var(--text-dim); font-size: 13px; line-height: 1.65; margin: 0 0 14px; }
+.about-bullets { list-style: none; display: grid; gap: 9px; padding: 0; margin: 0; }
+.about-bullets li { position: relative; padding-left: 18px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.about-bullets li::before { content: ''; position: absolute; left: 1px; top: .55em; width: 7px; height: 7px; border: 1px solid var(--neon); border-radius: 2px; }
+.about-timing { background: var(--bg-elev); }
+.about-timing-grid { display: grid; grid-template-columns: minmax(240px, .75fr) minmax(0, 1.25fr); gap: 48px; align-items: start; }
+.about-timing-copy p strong { color: var(--text); font-weight: 650; }
+.about-process { background: var(--bg); }
+.about-process-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.about-process-grid article { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-elev); }
+.about-process-grid article > span { color: var(--neon); font: 700 12px 'JetBrains Mono', monospace; letter-spacing: .12em; }
+.about-process-grid h3 { margin: 12px 0 8px; font-size: 16px; }
+.about-process-grid p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.65; }
+.about-contact { background: linear-gradient(180deg, var(--bg-elev), var(--bg)); }
+.about-contact .container { max-width: 760px; }
+.about-contact a { color: var(--neon); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 880px) {
+  .about-timing-grid { grid-template-columns: 1fr; gap: 20px; }
+  .about-process-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .about-longform, .about-timing, .about-process, .about-contact { padding: 64px 0; }
+  .about-service-grid { grid-template-columns: 1fr; }
+  .about-service-card { padding: 20px; }
+  .about-service-top { flex-wrap: wrap; }
+}
+
 /* SERVICES */
 .services {}
 .svc-cat { margin-top: 48px; }

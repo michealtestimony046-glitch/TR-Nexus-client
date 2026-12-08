@@ -44,10 +44,10 @@ export default function InstallPrompt() {
   if (!visible || !deferred) return null;
 
   return (
-    <div className="install-prompt" role="dialog" aria-label="Install T/R Agency">
-      <div className="ip-mark">T/R</div>
+    <div className="install-prompt" role="dialog" aria-label="Install T&R Labs">
+      <div className="ip-mark">T&amp;R</div>
       <div className="ip-body">
-        <strong>Install T/R Agency</strong>
+        <strong>Install T&R Labs</strong>
         <span>Fast access from your home screen. Works offline.</span>
       </div>
       <div className="ip-actions">

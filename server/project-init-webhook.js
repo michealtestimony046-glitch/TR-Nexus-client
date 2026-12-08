@@ -2,7 +2,7 @@ import { normalizeReferralCode } from "./referral.js";
 
 export function buildProjectInitializationWebhook(project = {}, referralCode = null) {
   return {
-    username: "T/R Intake — System",
+    username: "T&R Labs Intake — System",
     content: "**New Project Initialized** — admin-leads",
     embeds: [
       {
@@ -23,7 +23,7 @@ export function buildProjectInitializationWebhook(project = {}, referralCode = n
           { name: "Service", value: project.service || "General Consult", inline: false },
           { name: "Main Issue / Goal", value: project.mainIssue || "—", inline: false },
         ],
-        footer: { text: "T/R Agency · Project Initialization" },
+        footer: { text: "T&R Labs · Project Initialization" },
         timestamp: project.submittedAt || new Date().toISOString(),
       },
     ],

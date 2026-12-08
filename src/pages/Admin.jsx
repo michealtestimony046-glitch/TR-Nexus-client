@@ -122,7 +122,7 @@ function AdminLogin({ onLogin }) {
           // ADMIN ACCESS
         </div>
         <h2 style={{ margin: "0 0 4px", fontSize: 20, fontWeight: 800, color: "#fff" }}>
-          T/R Agency
+          T&R Labs
         </h2>
         <p style={{ margin: "0 0 28px", color: "#3a3a3a", fontSize: 13 }}>
           Operations Control Panel
@@ -251,7 +251,7 @@ function MessagesPanel({ projects, adminPw }) {
         headers: { "Content-Type": "application/json", "x-admin-key": adminPw },
         body: JSON.stringify({
           type: "text", content: text,
-          senderName: "T/R Agency Team", sender: "admin",
+          senderName: "T&R Labs Team", sender: "admin",
         }),
       });
       const data = await res.json();
@@ -276,7 +276,7 @@ function MessagesPanel({ projects, adminPw }) {
           headers: { "Content-Type": "application/json", "x-admin-key": adminPw },
           body: JSON.stringify({
             type: "image", content: reader.result,
-            senderName: "T/R Agency Team", sender: "admin",
+            senderName: "T&R Labs Team", sender: "admin",
           }),
         });
         const data = await res.json();
@@ -691,7 +691,7 @@ export default function Admin() {
             borderRadius: 6, display: "flex", alignItems: "center",
             justifyContent: "center", fontWeight: 900, fontSize: 12, color: "#000",
           }}>T</div>
-          <span style={{ color: "#fff", fontWeight: 800, fontSize: 13 }}>T/R Agency</span>
+          <span style={{ color: "#fff", fontWeight: 800, fontSize: 13 }}>T&R Labs</span>
           <span style={{
             fontSize: 9, color: "#38bdf8", border: "1px solid #38bdf833",
             background: "#38bdf811", borderRadius: 4, padding: "1px 5px",
