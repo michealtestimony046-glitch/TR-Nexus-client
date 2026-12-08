@@ -56,6 +56,12 @@ const TABS_LOGGED_IN = [
   { to: "/portal", label: "Portal", icon: Icon.portal, primary: true },
 ];
 
+const RESOURCE_LINKS = [
+  { to: "/faq", label: "FAQ" },
+  { to: "/blog", label: "Learn" },
+  { to: "/contact", label: "Contact" },
+];
+
 function Brand() {
   return (
     <Link to="/" className="brand">
@@ -194,7 +200,7 @@ export default function AppShell({ children }) {
           <div className="container nav-inner">
             <Brand />
             <div className="nav-links">
-              {TABS.filter((t) => !t.primary).map((t) => (
+              {[...TABS.filter((t) => !t.primary), ...RESOURCE_LINKS].map((t) => (
                 <NavLink
                   key={t.to}
                   to={t.to}
@@ -227,6 +233,19 @@ export default function AppShell({ children }) {
       )}
 
       <main className="shell-main" style={isHome ? { paddingBottom: 0 } : {}}>{children}</main>
+
+      {!isHome && !isPortal && !location.pathname.startsWith("/admin") && (
+        <footer className="global-footer">
+          <div className="container global-footer-inner">
+            <span>Questions before you start? <a href="mailto:support@trlabs.tech">support@trlabs.tech</a></span>
+            <nav aria-label="Resources and contact">
+              <Link to="/faq">FAQ</Link>
+              <Link to="/blog">Learn</Link>
+              <Link to="/contact">Contact</Link>
+            </nav>
+          </div>
+        </footer>
+      )}
 
       <nav className="bottom-nav" aria-label="Primary" style={isHome ? { display: "none" } : {}}>
         {bottomTabs.map((t) => (

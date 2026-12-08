@@ -12,6 +12,9 @@ import Portal from "./pages/Portal.jsx";
 import Checkout from "./pages/Checkout.jsx";
 import Admin from "./pages/Admin.jsx";
 import Settings from "./pages/Settings.jsx";
+import FAQ from "./pages/FAQ.jsx";
+import Blog from "./pages/Blog.jsx";
+import Contact from "./pages/Contact.jsx";
 import { captureTicketLink } from "./ticket-link.js";
 import { captureReferralLink } from "./referral.js";
 
@@ -74,6 +77,9 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<About />} />
             <Route path="/services" element={<Services />} />
+            <Route path="/faq" element={<FAQ />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/contact" element={<Contact />} />
             <Route path="/intake" element={<Intake />} />
             <Route path="/portal" element={<Portal />} />
             <Route path="/settings" element={<Settings />} />

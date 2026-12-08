@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { SERVICES } from "../services.js";
 import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
 import ChristmasPackageTag from "../components/ChristmasPackageTag.jsx";
@@ -66,6 +66,80 @@ function ServiceDrawer({ service, onClose, onProceed }) {
   );
 }
 
+const STANDARD_PACKAGES = SERVICES.find((category) => category.id === "CAT.01").items;
+const COMPARISON_ROWS = [
+  { feature: "Tester group", values: ["12 real testers", "20 real testers", "30 real testers"] },
+  { feature: "Participation window", values: ["14 days", "14 days", "14 days"] },
+  { feature: "Platform support", values: ["Android or iOS; Google Play closed testing and TestFlight support", "Includes Starter support", "Includes Intelligence support"] },
+  { feature: "Participation verification", values: ["Included", "Included", "Included"] },
+  { feature: "Feedback and QA", values: ["—", "Structured feedback, QA review, basic bug discovery", "Advanced QA and regression testing"] },
+  { feature: "UX and compatibility", values: ["—", "UX friction analysis", "Device compatibility and user journey validation"] },
+  { feature: "Reports", values: ["Basic completion report", "Bug discovery report and launch recommendations", "Detailed QA, release risk, and final readiness reports"] },
+  { feature: "Retesting after fixes", values: ["—", "—", "Included"] },
+  { feature: "Priority support", values: ["—", "Included", "Included"] },
+  { feature: "Launch consultation call", values: ["—", "—", "Included"] },
+];
+
+function PackageComparison({ onChoose }) {
+  const customPackage = SERVICES.flatMap((category) => category.items).find((service) => service.id === "custom-qa");
+
+  return (
+    <section className="package-comparison" aria-labelledby="package-comparison-title">
+      <div className="comparison-heading">
+        <div className="section-tag">// Choose your testing depth</div>
+        <h2 id="package-comparison-title">One clear ladder. The right depth for your launch.</h2>
+        <p>Compare the fixed-price packages side by side. The listed prices and package scope match the service cards above.</p>
+      </div>
+      <div className="comparison-scroll" tabIndex={0} role="region" aria-label="Scrollable package comparison table">
+        <table className="comparison-table">
+          <caption>Comparison of T&amp;R Labs fixed-price launch testing packages</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="comparison-feature-heading">Included</th>
+              {STANDARD_PACKAGES.map((service, index) => (
+                <th scope="col" className={index === 2 ? "comparison-premium" : ""} key={service.id}>
+                  <span className="comparison-badge">{service.badge}</span>
+                  <strong>{service.name}</strong>
+                  <span className="comparison-price">{service.price}</span>
+                  <span className="comparison-price-note">listed package price</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON_ROWS.map((row) => (
+              <tr key={row.feature}>
+                <th scope="row">{row.feature}</th>
+                {row.values.map((value, index) => (
+                  <td className={index === 2 ? "comparison-premium" : ""} key={`${row.feature}-${index}`}>{value}</td>
+                ))}
+              </tr>
+            ))}
+            <tr className="comparison-action-row">
+              <th scope="row">Next step</th>
+              {STANDARD_PACKAGES.map((service, index) => (
+                <td className={index === 2 ? "comparison-premium" : ""} key={service.id}>
+                  <button type="button" className="comparison-choose" onClick={() => onChoose(service.id)}>
+                    Choose {service.badge === "Popular" ? "Intelligence" : service.badge}
+                  </button>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="custom-package-callout">
+        <div>
+          <span className="comparison-badge">Custom scope</span>
+          <h3>{customPackage.name}</h3>
+          <p>{customPackage.hook} A fixed quote is provided within 24 hours after scope review; that is a quote turnaround, not a delivery deadline.</p>
+        </div>
+        <button type="button" className="comparison-choose custom-choose" onClick={() => onChoose(customPackage.id)}>Discuss a custom scope</button>
+      </div>
+    </section>
+  );
+}
+
 export default function Services() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -125,6 +199,10 @@ export default function Services() {
             </div>
           </div>
         ))}
+        <PackageComparison onChoose={setActive} />
+        <p className="comparison-disclaimer">
+          T&amp;R Labs supports your testing and publication journey. Google independently decides production access and app approval; completing a testing period does not guarantee either outcome. <Link to="/faq">Read the FAQ</Link> or <Link to="/contact">contact us before starting</Link>.
+        </p>
       </div>
 
       {activeService && (

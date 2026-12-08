@@ -868,7 +868,7 @@ export default function Home() {
                 <div style={{ fontSize:11, fontWeight:700, color:"#334155",
                   textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Company</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
-                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
+                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"FAQ",to:"/faq"},{l:"Launch Guides",to:"/blog"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
                     <Link key={lk.l} to={lk.to} style={{ color:"#475569", fontSize:14,
                       textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                       onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
@@ -893,6 +893,12 @@ export default function Home() {
                     onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
                     Start a Consult
+                  </Link>
+                  <Link to="/contact" style={{ color:"#475569", fontSize:14,
+                    textDecoration:"none", transition:"color .15s", fontWeight:500 }}
+                    onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
+                    onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
+                    Open Contact Page
                   </Link>
                   <a href="https://discord.gg/G5cTHe87uQ" target="_blank" rel="noopener noreferrer"
                     style={{ color:"#475569", fontSize:14, textDecoration:"none", transition:"color .15s", fontWeight:500 }}
