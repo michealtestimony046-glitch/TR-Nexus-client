@@ -1015,7 +1015,7 @@ export default function Portal() {
         <button
           onClick={() => setShowChatModal(true)}
           style={{
-            position: "fixed", bottom: 24, right: 24,
+            position: "fixed", bottom: "calc(var(--bottom-nav-h) + var(--safe-bottom) + 20px)", right: 16,
             width: 56, height: 56, borderRadius: "50%",
             background: "linear-gradient(135deg, #38bdf8, #0ea5e9)",
             color: "#000", border: "none", fontSize: 24,

@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { SERVICES } from "../services.js";
 import { buildServiceIntakePath, getTicketChannelId } from "../ticket-link.js";
 import ChristmasPackageTag from "../components/ChristmasPackageTag.jsx";
+import { ServiceCtas, StreakCheckerPreview } from "../components/ServiceCtas.jsx";
 
 function ServiceDrawer({ service, onClose, onProceed }) {
   useEffect(() => {
@@ -203,6 +204,8 @@ export default function Services() {
             </div>
           </div>
         ))}
+        <StreakCheckerPreview compact />
+        <ServiceCtas compact />
         <PackageComparison onChoose={setActive} />
         <p className="comparison-disclaimer">
           For Google Play engagements, testing support continues through publication, including further test cycles if needed. Each 14-day period is a participation window, not a promise of Google's decision or timeline. Google independently decides production access and app approval. <Link to="/faq">Read the FAQ</Link> or <Link to="/contact">contact us before starting</Link>.

@@ -46,7 +46,7 @@ const TABS = [
   { to: "/", label: "Home", icon: Icon.home, end: true },
   { to: "/about", label: "About", icon: Icon.info },
   { to: "/services", label: "Services", icon: Icon.grid },
-  { to: "/intake", label: "Start", icon: Icon.send, primary: true },
+  { to: "/portal", label: "Portal", icon: Icon.portal },
 ];
 
 const TABS_LOGGED_IN = [
@@ -233,9 +233,9 @@ export default function AppShell({ children }) {
         </nav>
       )}
 
-      <main className="shell-main" style={isHome ? { paddingBottom: 0 } : {}}>{children}</main>
+      <main className="shell-main">{children}</main>
 
-      {!isHome && !isPortal && !location.pathname.startsWith("/admin") && (
+      {!isHome && !location.pathname.startsWith("/admin") && (
         <footer className="global-footer">
           <div className="container global-footer-inner">
             <span>Questions before you start? <a href="mailto:support@trlabs.tech">support@trlabs.tech</a></span>
@@ -249,7 +249,7 @@ export default function AppShell({ children }) {
         </footer>
       )}
 
-      <nav className="bottom-nav" aria-label="Primary" style={isHome ? { display: "none" } : {}}>
+      <nav className="bottom-nav" aria-label="Primary">
         {bottomTabs.map((t) => (
           <NavLink
             key={t.to}
@@ -270,7 +270,7 @@ export default function AppShell({ children }) {
         <button
           onClick={handleChatOpen}
           style={{
-            position: "fixed", bottom: 84, right: 16,
+            position: "fixed", bottom: "calc(var(--bottom-nav-h) + var(--safe-bottom) + 20px)", right: 16,
             width: 48, height: 48, borderRadius: "50%",
             background: "rgba(6,12,26,0.55)",
             backdropFilter: "blur(24px)",

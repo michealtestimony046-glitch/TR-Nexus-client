@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import LegalModal from "../components/LegalModal.jsx";
+import { ServiceCtas, StreakCheckerPreview } from "../components/ServiceCtas.jsx";
 
 /* ─── ALL STYLES (keyframes + responsive) ─────────────────────────────────── */
 const ALL_STYLES = `
@@ -542,7 +543,7 @@ export default function Home() {
 
             {/* CTAs */}
             <div className="h-cta-row" style={{ animation:"fade-up-d3 0.9s ease 0.1s both" }}>
-              <Link to="/intake" style={{ display:"inline-flex", alignItems:"center", gap:10,
+              <Link to="/services" style={{ display:"inline-flex", alignItems:"center", gap:10,
                 padding:"15px 28px", borderRadius:14,
                 background:"linear-gradient(135deg,#38bdf8,#0ea5e9)",
                 color:"#03080f", fontWeight:800, fontSize:15,
@@ -550,18 +551,19 @@ export default function Home() {
                 textDecoration:"none", letterSpacing:"-0.01em", transition:"all .2s" }}
                 onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow="0 0 0 1px rgba(56,189,248,0.5), 0 20px 48px -8px rgba(56,189,248,0.75)";}}
                 onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 0 0 1px rgba(56,189,248,0.4), 0 12px 36px -8px rgba(56,189,248,0.65)";}}>
-                Get Started — Free Consult
+                Choose a service
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
               </Link>
-              <Link to="/services" style={{ display:"inline-flex", alignItems:"center", gap:8,
+              <Link to="/streak-checker" style={{ display:"inline-flex", alignItems:"center", gap:8,
                 padding:"15px 22px", borderRadius:14,
                 border:"1px solid rgba(255,255,255,0.1)", color:"#94a3b8",
                 fontWeight:600, fontSize:14, textDecoration:"none", transition:"all .2s",
                 background:"rgba(255,255,255,0.03)" }}
                 onMouseEnter={e=>{e.currentTarget.style.borderColor="rgba(56,189,248,0.3)";e.currentTarget.style.color="#38bdf8";e.currentTarget.style.background="rgba(56,189,248,0.05)";}}
                 onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(255,255,255,0.1)";e.currentTarget.style.color="#94a3b8";e.currentTarget.style.background="rgba(255,255,255,0.03)";}}>
-                View Services
+                Check your streak (free)
               </Link>
+              <a className="community-link hero-community-link" href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noopener noreferrer">Join our free community</a>
             </div>
 
             {/* Trust row */}
@@ -612,6 +614,8 @@ export default function Home() {
           </svg>
         </button>
       </section>
+
+      <StreakCheckerPreview />
 
       <section className="publication-promise" aria-labelledby="publication-promise-title">
         <div className="publication-promise-inner">
@@ -833,7 +837,7 @@ export default function Home() {
             <MonoIcon size={16}><path d="M12 20v-8M7 20h10M8 12l4-8 4 8M5 9l2 3M19 9l-2 3"/></MonoIcon>
             <span style={{ fontSize:11, fontWeight:700, color:"#38bdf8",
               letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"'JetBrains Mono',monospace" }}>
-              Free to start
+              Explore the free checker
             </span>
           </div>
           <h2 style={{ fontSize:"clamp(32px,5vw,58px)", fontWeight:900, letterSpacing:"-0.035em",
@@ -846,7 +850,7 @@ export default function Home() {
             No commitment, no contracts, just results.
           </p>
           <div style={{ display:"flex", gap:14, justifyContent:"center", flexWrap:"wrap", marginBottom:24 }}>
-            <Link to="/intake" style={{ display:"inline-flex", alignItems:"center", gap:10,
+            <Link to="/services" style={{ display:"inline-flex", alignItems:"center", gap:10,
               padding:"17px 36px", borderRadius:14,
               background:"linear-gradient(135deg,#38bdf8,#0ea5e9)",
               color:"#03080f", fontWeight:800, fontSize:16, textDecoration:"none",
@@ -854,18 +858,19 @@ export default function Home() {
               transition:"all .2s", letterSpacing:"-0.01em" }}
               onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)"; e.currentTarget.style.boxShadow="0 20px 48px -8px rgba(56,189,248,0.8)";}}
               onMouseLeave={e=>{e.currentTarget.style.transform=""; e.currentTarget.style.boxShadow="0 14px 40px -8px rgba(56,189,248,0.65)";}}>
-              Start Now — It's Free
+              Choose a service
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
             </Link>
-            <Link to="/services" style={{ display:"inline-flex", alignItems:"center", gap:8,
+            <Link to="/streak-checker" style={{ display:"inline-flex", alignItems:"center", gap:8,
               padding:"17px 26px", borderRadius:14,
               border:"1px solid rgba(255,255,255,0.1)", color:"#64748b",
               fontWeight:600, fontSize:15, textDecoration:"none",
               background:"rgba(255,255,255,0.03)", transition:"all .2s" }}
               onMouseEnter={e=>{e.currentTarget.style.borderColor="rgba(56,189,248,0.3)"; e.currentTarget.style.color="#38bdf8";}}
               onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(255,255,255,0.1)"; e.currentTarget.style.color="#64748b";}}>
-              See Packages
+              Check your streak (free)
             </Link>
+            <a className="community-link" href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noopener noreferrer">Join our free community</a>
           </div>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"center",
             gap:18, flexWrap:"wrap" }}>
@@ -883,7 +888,7 @@ export default function Home() {
       {/* ══════════════════════════════════════════════
           SECTION 7 — FOOTER
       ══════════════════════════════════════════════ */}
-      <footer style={{ background:"#020408", borderTop:"1px solid rgba(56,189,248,0.08)",
+      <footer className="home-footer-safe" style={{ background:"#020408", borderTop:"1px solid rgba(56,189,248,0.08)",
         padding:"52px 24px 36px" }}>
         <div style={{ maxWidth:1100, margin:"0 auto" }}>
           <div className="footer-top">
@@ -907,7 +912,7 @@ export default function Home() {
                   { href:"https://x.com/tragencyops?s=21", title:"@tragencyops on X", icon:<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.259 5.63L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg> },
                   { href:"https://t.me/EvelynVerabot", title:"AI Assistant @EvelynVerabot", icon:<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.38-1 1.72V7h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h4V5.72A2 2 0 0 1 10 4a2 2 0 0 1 2-2zM7 9a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H7zm2 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-3 3h.5a.5.5 0 0 1 0 1h-.5a.5.5 0 0 1 0-1z"/></svg> },
                   { href:"https://t.me/trapptesterdevelopers", title:"Telegram Community", icon:<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg> },
-                  { href:"https://discord.gg/G5cTHe87uQ", title:"Discord Community", icon:<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.492c-1.53-.69-3.17-1.2-4.885-1.49a.075.075 0 0 0-.079.036c-.21.369-.444.85-.608 1.23a18.566 18.566 0 0 0-5.487 0 12.36 12.36 0 0 0-.617-1.23A.077.077 0 0 0 8.562 3c-1.714.29-3.354.8-4.885 1.491a.07.07 0 0 0-.032.027C.533 9.093-.32 13.555.099 17.961a.08.08 0 0 0 .031.055 20.03 20.03 0 0 0 5.993 2.98.078.078 0 0 0 .084-.026 13.83 13.83 0 0 0 1.226-1.963.074.074 0 0 0-.041-.104 13.201 13.201 0 0 1-1.872-.878.075.075 0 0 1-.008-.125c.126-.093.252-.19.372-.287a.075.075 0 0 1 .078-.01c3.927 1.764 8.18 1.764 12.061 0a.075.075 0 0 1 .079.009c.12.098.245.195.372.288a.075.075 0 0 1-.006.125c-.598.344-1.22.635-1.873.877a.075.075 0 0 0-.041.105c.36.687.772 1.341 1.225 1.962a.077.077 0 0 0 .084.028 19.963 19.963 0 0 0 6.002-2.981.076.076 0 0 0 .032-.054c.5-5.094-.838-9.52-3.549-13.442a.06.06 0 0 0-.031-.028zM8.02 15.278c-1.182 0-2.157-1.069-2.157-2.38 0-1.312.956-2.38 2.157-2.38 1.21 0 2.176 1.077 2.157 2.38 0 1.312-.956 2.38-2.157 2.38zm7.975 0c-1.183 0-2.157-1.069-2.157-2.38 0-1.312.955-2.38 2.157-2.38 1.21 0 2.176 1.077 2.157 2.38 0 1.312-.946 2.38-2.157 2.38z"/></svg> },
+                  { href:import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ", title:"Discord Community", icon:<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.492c-1.53-.69-3.17-1.2-4.885-1.49a.075.075 0 0 0-.079.036c-.21.369-.444.85-.608 1.23a18.566 18.566 0 0 0-5.487 0 12.36 12.36 0 0 0-.617-1.23A.077.077 0 0 0 8.562 3c-1.714.29-3.354.8-4.885 1.491a.07.07 0 0 0-.032.027C.533 9.093-.32 13.555.099 17.961a.08.08 0 0 0 .031.055 20.03 20.03 0 0 0 5.993 2.98.078.078 0 0 0 .084-.026 13.83 13.83 0 0 0 1.226-1.963.074.074 0 0 0-.041-.104 13.201 13.201 0 0 1-1.872-.878.075.075 0 0 1-.008-.125c.126-.093.252-.19.372-.287a.075.075 0 0 1 .078-.01c3.927 1.764 8.18 1.764 12.061 0a.075.075 0 0 1 .079.009c.12.098.245.195.372.288a.075.075 0 0 1-.006.125c-.598.344-1.22.635-1.873.877a.075.075 0 0 0-.041.105c.36.687.772 1.341 1.225 1.962a.077.077 0 0 0 .084.028 19.963 19.963 0 0 0 6.002-2.981.076.076 0 0 0 .032-.054c.5-5.094-.838-9.52-3.549-13.442a.06.06 0 0 0-.031-.028zM8.02 15.278c-1.182 0-2.157-1.069-2.157-2.38 0-1.312.956-2.38 2.157-2.38 1.21 0 2.176 1.077 2.157 2.38 0 1.312-.956 2.38-2.157 2.38zm7.975 0c-1.183 0-2.157-1.069-2.157-2.38 0-1.312.955-2.38 2.157-2.38 1.21 0 2.176 1.077 2.157 2.38 0 1.312-.946 2.38-2.157 2.38z"/></svg> },
                 ].map((s,i) => (
                   <a key={i} href={s.href} target="_blank" rel="noopener noreferrer" title={s.title}
                     style={{ width:36,height:36,borderRadius:10, display:"flex",alignItems:"center",
@@ -928,7 +933,7 @@ export default function Home() {
                 <div style={{ fontSize:11, fontWeight:700, color:"#334155",
                   textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Company</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
-                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"Streak Checker",to:"/streak-checker"},{l:"FAQ",to:"/faq"},{l:"Launch Guides",to:"/blog"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
+                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"Streak Checker",to:"/streak-checker"},{l:"FAQ",to:"/faq"},{l:"Learn",to:"/blog"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
                     <Link key={lk.l} to={lk.to} style={{ color:"#475569", fontSize:14,
                       textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                       onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
@@ -940,7 +945,7 @@ export default function Home() {
               </div>
               <div>
                 <div style={{ fontSize:11, fontWeight:700, color:"#334155",
-                  textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Support</div>
+                  textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Questions before you start?</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
                   <a href="mailto:support@trlabs.tech" style={{ color:"#475569", fontSize:14,
                     textDecoration:"none", transition:"color .15s", fontWeight:500 }}
@@ -948,19 +953,19 @@ export default function Home() {
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
                     support@trlabs.tech
                   </a>
-                  <Link to="/intake" style={{ color:"#475569", fontSize:14,
+                  <Link to="/services" style={{ color:"#475569", fontSize:14,
                     textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                     onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
-                    Start a Consult
+                    Choose a service
                   </Link>
                   <Link to="/contact" style={{ color:"#475569", fontSize:14,
                     textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                     onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>
-                    Open Contact Page
+                    Contact
                   </Link>
-                  <a href="https://discord.gg/G5cTHe87uQ" target="_blank" rel="noopener noreferrer"
+                  <a href={import.meta.env.VITE_DISCORD_INVITE_URL || "https://discord.gg/G5cTHe87uQ"} target="_blank" rel="noopener noreferrer"
                     style={{ color:"#475569", fontSize:14, textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                     onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}
                     onMouseLeave={e=>{e.currentTarget.style.color="#475569";}}>

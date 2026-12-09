@@ -1,4 +1,5 @@
 import React from "react";
+import { ServiceCtas } from "../components/ServiceCtas.jsx";
 
 const MissionIcons = {
   shield: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2l8 4v6c0 5-3.5 9.5-8 10-4.5-.5-8-5-8-10V6l8-4z"/></svg>,
@@ -82,8 +83,9 @@ export default function About() {
               <strong> Apple TestFlight participation</strong>. We can help coordinate the testing
               work and document participation, but Google and Apple control their own review and
               approval decisions. Testing support is not a promise of approval, rankings, downloads,
-              revenue, or a bug-free release.
+              revenue, or a release without bugs.
             </p>
+            <ServiceCtas />
           </div>
           <div className="about-stats">
             <div className="stat-card"><div className="num">12–30</div><div className="lbl">Real testers across the standard launch packages</div></div>

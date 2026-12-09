@@ -50,6 +50,14 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
+    const checker = location.pathname === "/streak-checker";
+    const title = checker ? "Google Play Streak Checker | T&R Labs" : "T&R Labs | Google Play Testing Support";
+    const description = checker ? "Free Google Play streak checker. Estimate your 14-day testing risk, simulate dropouts and keep a daily tester log." : "T&R Labs supports Google Play closed-testing participation with real testers, daily streak monitoring and launch support.";
+    const image = checker ? "https://portal.trlabs.tech/og-streak-checker.png" : "https://portal.trlabs.tech/og-image.png?v=2";
+    const url = `https://portal.trlabs.tech${location.pathname}`;
+    document.title = title;
+    const values = {"og:title":title,"og:description":description,"og:type":"website","og:url":url,"og:image":image,"og:image:width":"1200","og:image:height":"630","og:image:type":"image/png","og:image:alt":"T&R Labs: pass Google Play's 12-tester, 14-day closed testing requirement with real testers and daily streak monitoring.","twitter:card":"summary_large_image","twitter:title":title,"twitter:description":description,"twitter:image":image,"twitter:image:alt":"T&R Labs: pass Google Play's 12-tester, 14-day closed testing requirement with real testers and daily streak monitoring."};
+    for (const [key, content] of Object.entries(values)) { const attr = key.startsWith("og:") ? "property" : "name"; let tag = document.querySelector(`meta[${attr}="${key}"]`); if (!tag) { tag = document.createElement("meta"); tag.setAttribute(attr,key); document.head.appendChild(tag); } tag.content = content; }
     if (new URLSearchParams(location.search).has("ticket") || location.pathname === "/services") {
       captureTicketLink(location.search);
     }
