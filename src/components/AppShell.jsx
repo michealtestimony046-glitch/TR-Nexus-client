@@ -46,7 +46,7 @@ const TABS = [
   { to: "/", label: "Home", icon: Icon.home, end: true },
   { to: "/about", label: "About", icon: Icon.info },
   { to: "/services", label: "Services", icon: Icon.grid },
-  { to: "/portal", label: "Portal", icon: Icon.portal },
+  { to: "/portal", label: "Portal", icon: Icon.portal, primary: true },
 ];
 
 const TABS_LOGGED_IN = [
@@ -226,7 +226,7 @@ export default function AppShell({ children }) {
                   <button className="nav-logout" onClick={logout}>Sign Out</button>
                 </div>
               ) : (
-                <NavLink to="/intake" className="nav-cta">Start Consult</NavLink>
+                <NavLink to="/services" className="nav-cta">Choose a service</NavLink>
               )}
             </div>
           </div>
