@@ -179,7 +179,7 @@ function startKeepAlive() {
 // ── Start server ──────────────────────────────────────────────────────────────
 app.listen(PORT, "0.0.0.0", () => {
   const ts = new Date().toISOString();
-  const whopConfigStatus = ["WHOP_API_KEY", "WHOP_COMPANY_ID", "WHOP_PLAN_IDS", "WHOP_WEBHOOK_SECRET"]
+  const whopConfigStatus = ["WHOP_API_KEY", "WHOP_COMPANY_ID", "WHOP_PLAN_IDS", "WHOP_PLAN_STREAK_RESCUE", "WHOP_WEBHOOK_SECRET"]
     .map((name) => `${name}=${process.env[name]?.trim() ? "present" : "missing"}`)
     .join(" ");
   console.info(`[startup] Whop configuration: ${whopConfigStatus}`);

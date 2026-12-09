@@ -6,6 +6,7 @@ process.env.WHOP_PLAN_IDS = JSON.stringify({
   "qa-insights": "plan_insights",
   "launch-assurance": "plan_assurance",
 });
+process.env.WHOP_PLAN_STREAK_RESCUE = "plan_aSoC6ekRGbD7s";
 process.env.WHOP_API_KEY = "whop_test_checkout_config_only";
 process.env.WHOP_WEBHOOK_SECRET = "whsec_test_checkout_config_only";
 process.env.WHOP_COMPANY_ID = "";
@@ -26,8 +27,11 @@ test("display labels and service IDs resolve to the configured Whop plan keys", 
   assert.equal(getWhopPlanId("qa-insights"), "plan_insights");
   assert.equal(getWhopPlanId("Launch Assurance"), "plan_assurance");
   assert.equal(getWhopPlanId("launch-assurance"), "plan_assurance");
+  assert.equal(getWhopPlanId("Streak Rescue"), "plan_aSoC6ekRGbD7s");
+  assert.equal(getWhopPlanId("streak-rescue"), "plan_aSoC6ekRGbD7s");
   assert.equal(getWhopPlanId("Custom QA Solutions"), "");
   assert.equal(isWhopConfigured("Launch Validation"), true);
+  assert.equal(isWhopConfigured("Streak Rescue"), true);
 });
 
 test("existing-plan payment configuration uses plan_id and metadata without company_id", () => {
@@ -40,6 +44,20 @@ test("existing-plan payment configuration uses plan_id and metadata without comp
       plan_id: "plan_validation",
       mode: "payment",
       metadata: { project_id: "TR-2026-1000" },
+    }
+  );
+});
+
+test("Streak Rescue checkout uses its configured plan and project_id metadata", () => {
+  assert.deepEqual(
+    createWhopCheckoutConfigurationInput({
+      planId: getWhopPlanId("Streak Rescue"),
+      projectId: "TR-2026-RESCUE",
+    }),
+    {
+      plan_id: "plan_aSoC6ekRGbD7s",
+      mode: "payment",
+      metadata: { project_id: "TR-2026-RESCUE" },
     }
   );
 });

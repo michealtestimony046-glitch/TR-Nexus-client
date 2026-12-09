@@ -99,7 +99,7 @@ function PackageComparison({ onChoose }) {
               <th scope="col" className="comparison-feature-heading">Included</th>
               {STANDARD_PACKAGES.map((service, index) => (
                 <th scope="col" className={index === 2 ? "comparison-premium" : ""} key={service.id}>
-                  <span className="comparison-badge">{service.badge}</span>
+                  <span className={`comparison-badge${service.id === "qa-insights" ? " recommended-badge" : ""}`}>{service.badge}</span>
                   <strong>{service.name}</strong>
                   <span className="comparison-price">{service.price}</span>
                   <span className="comparison-price-note">listed package price</span>
@@ -121,7 +121,7 @@ function PackageComparison({ onChoose }) {
               {STANDARD_PACKAGES.map((service, index) => (
                 <td className={index === 2 ? "comparison-premium" : ""} key={service.id}>
                   <button type="button" className="comparison-choose" onClick={() => onChoose(service.id)}>
-                    Choose {service.badge === "Popular" ? "Intelligence" : service.badge}
+                    Choose {service.id === "qa-insights" ? "Intelligence" : service.badge}
                   </button>
                 </td>
               ))}
@@ -174,12 +174,15 @@ export default function Services() {
               <h3>{cat.title}</h3>
               <span className="id">{cat.id}</span>
             </div>
+            {cat.id === "CAT.01" && (
+              <p className="svc-cat-note">12 testers = Google's minimum. 15 to 20 gives you a safety buffer</p>
+            )}
             <div className="svc-grid">
               {cat.items.map((s) => (
                 <div className={`svc${s.elite ? " elite" : ""}`} key={s.id}>
                   <div className="svc-top">
                     <h4>{s.name}</h4>
-                    {s.badge && <span className="badge">{s.badge}</span>}
+                    {s.badge && <span className={`badge${s.id === "qa-insights" ? " recommended-badge" : ""}`}>{s.badge}</span>}
                   </div>
                   <p className="desc">{s.hook}</p>
                   <div className="price-row">
@@ -203,6 +206,9 @@ export default function Services() {
         <PackageComparison onChoose={setActive} />
         <p className="comparison-disclaimer">
           For Google Play engagements, testing support continues through publication, including further test cycles if needed. Each 14-day period is a participation window, not a promise of Google's decision or timeline. Google independently decides production access and app approval. <Link to="/faq">Read the FAQ</Link> or <Link to="/contact">contact us before starting</Link>.
+        </p>
+        <p className="streak-checker-link-wrap">
+          <a className="streak-checker-link" href="/streak-checker">Check your testing streak</a>
         </p>
       </div>
 

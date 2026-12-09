@@ -37,7 +37,7 @@ export const SERVICES = [
         name: "Launch Intelligence",
         hook: "Discover bugs, usability issues, and user friction before launch.",
         price: "$99",
-        badge: "Popular",
+        badge: "Recommended: safety buffer",
         sections: [
           {
             heading: "What's included",
@@ -132,6 +132,25 @@ export const SERVICES = [
       },
     ],
   },
+  {
+    id: "CAT.03",
+    title: "Optional Add-Ons",
+    items: [
+      {
+        id: "streak-rescue",
+        name: "Streak Rescue",
+        hook: "Already mid-test and a tester dropped? Add replacement testers fast so your 14-day streak keeps running.",
+        price: "$25",
+        badge: "Add-on",
+        sections: [
+          {
+            heading: "Best For",
+            bullets: ["Active testing projects that need replacement testers"],
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 // Existing records are never rewritten, but only these labels may be used for
@@ -141,4 +160,5 @@ export const NEW_PROJECT_SERVICES = [
   "Launch Intelligence",
   "Launch Assurance",
   "Custom QA Solutions",
+  "Streak Rescue",
 ];

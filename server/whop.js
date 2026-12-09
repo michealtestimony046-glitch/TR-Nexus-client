@@ -5,6 +5,7 @@ import { SERVICES } from "../src/services.js";
 export const WHOP_COMPANY_ID = process.env.WHOP_COMPANY_ID || "";
 export const WHOP_WEBHOOK_SECRET = process.env.WHOP_WEBHOOK_SECRET || "";
 export const WHOP_API_KEY = process.env.WHOP_API_KEY || "";
+export const WHOP_PLAN_STREAK_RESCUE = process.env.WHOP_PLAN_STREAK_RESCUE || "";
 
 export const WHOP_PLAN_IDS = parsePlanIds(process.env.WHOP_PLAN_IDS);
 
@@ -16,6 +17,8 @@ const SERVICE_PLAN_KEYS = {
   "qa-insights": "qa-insights",
   "launch assurance": "launch-assurance",
   "launch-assurance": "launch-assurance",
+  "streak rescue": "streak-rescue",
+  "streak-rescue": "streak-rescue",
 };
 
 function parsePlanIds(value) {
@@ -33,6 +36,7 @@ export function getWhopPlanId(service) {
   const rawService = String(service || "").trim();
   const planKey = SERVICE_PLAN_KEYS[rawService.toLowerCase()];
   if (!planKey) return "";
+  if (planKey === "streak-rescue") return WHOP_PLAN_STREAK_RESCUE;
   return WHOP_PLAN_IDS[planKey] || WHOP_PLAN_IDS[rawService] || "";
 }
 

@@ -142,6 +142,28 @@ test("normal card payment records paid total and subtotal and marks project paid
   assert.equal(deps.project.status, "in-analysis");
 });
 
+test("Streak Rescue plan payment is matched to its project and records the $25 list price", async () => {
+  const deps = makeDeps();
+  deps.project.service = "Streak Rescue";
+  deps.getWhopPlanId = (service) => service === "Streak Rescue" ? "plan_aSoC6ekRGbD7s" : "";
+  const event = makeEvent({
+    id: "pay_streak_rescue",
+    plan_id: "plan_aSoC6ekRGbD7s",
+    total: 25,
+    usd_total: 25,
+    subtotal: 25,
+    currency: "usd",
+  });
+
+  const result = await processWhopEvent(event, deps);
+
+  assert.equal(result.kind, "updated");
+  assert.equal(deps.project.payment.status, "paid");
+  assert.equal(deps.project.payment.whop_payment_id, "pay_streak_rescue");
+  assert.equal(deps.project.payment.list_price, 25);
+  assert.equal(deps.project.payment.amount_paid, 25);
+});
+
 test("free 100% promo order with null card fields preserves zero paid total and list-price subtotal", async () => {
   const deps = makeDeps();
   const freeOrder = makeEvent({

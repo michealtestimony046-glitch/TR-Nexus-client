@@ -19,6 +19,7 @@ test("production API starts with the complete route module graph", { timeout: 15
       WHOP_API_KEY: "",
       WHOP_COMPANY_ID: "",
       WHOP_PLAN_IDS: "",
+      WHOP_PLAN_STREAK_RESCUE: "",
       WHOP_WEBHOOK_SECRET: "",
       WHOP_API_BASE_URL: "",
     },
@@ -53,7 +54,7 @@ test("production API starts with the complete route module graph", { timeout: 15
     assert.match(output, /Operational Systems Online/);
     assert.match(
       output,
-      /\[startup\] Whop configuration: WHOP_API_KEY=missing WHOP_COMPANY_ID=missing WHOP_PLAN_IDS=missing WHOP_WEBHOOK_SECRET=missing/
+      /\[startup\] Whop configuration: WHOP_API_KEY=missing WHOP_COMPANY_ID=missing WHOP_PLAN_IDS=missing WHOP_PLAN_STREAK_RESCUE=missing WHOP_WEBHOOK_SECRET=missing/
     );
   } finally {
     if (child.exitCode === null) {
