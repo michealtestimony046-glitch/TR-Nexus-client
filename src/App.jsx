@@ -15,6 +15,7 @@ import Settings from "./pages/Settings.jsx";
 import FAQ from "./pages/FAQ.jsx";
 import Blog from "./pages/Blog.jsx";
 import Contact from "./pages/Contact.jsx";
+import StreakChecker from "./pages/StreakChecker.jsx";
 import { captureTicketLink } from "./ticket-link.js";
 import { captureReferralLink } from "./referral.js";
 
@@ -80,6 +81,8 @@ export default function App() {
             <Route path="/faq" element={<FAQ />} />
             <Route path="/blog" element={<Blog />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/streak-checker" element={<StreakChecker />} />
+            <Route path="/my-tests" element={<StreakChecker />} />
             <Route path="/intake" element={<Intake />} />
             <Route path="/portal" element={<Portal />} />
             <Route path="/settings" element={<Settings />} />

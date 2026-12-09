@@ -928,7 +928,7 @@ export default function Home() {
                 <div style={{ fontSize:11, fontWeight:700, color:"#334155",
                   textTransform:"uppercase", letterSpacing:"0.12em", marginBottom:16 }}>Company</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
-                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"FAQ",to:"/faq"},{l:"Launch Guides",to:"/blog"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
+                  {[{l:"About",to:"/about"},{l:"Services",to:"/services"},{l:"Streak Checker",to:"/streak-checker"},{l:"FAQ",to:"/faq"},{l:"Launch Guides",to:"/blog"},{l:"Reviews",to:"/#reviews"},{l:"Portal",to:"/portal"}].map(lk => (
                     <Link key={lk.l} to={lk.to} style={{ color:"#475569", fontSize:14,
                       textDecoration:"none", transition:"color .15s", fontWeight:500 }}
                       onMouseEnter={e=>{e.currentTarget.style.color="#e2e8f0";}}

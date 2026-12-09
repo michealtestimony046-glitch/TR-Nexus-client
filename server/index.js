@@ -5,6 +5,7 @@ import MemoryStore from "memorystore";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import whopRoutes from "./routes/whop.js";
+import streakRoutes from "./routes/streak.js";
 import passportInstance from "./passport.js";
 import { buildProjectInitializationWebhook } from "./project-init-webhook.js";
 
@@ -135,6 +136,7 @@ app.get("/api/health", (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
+app.use("/api/streak", streakRoutes);
 
 // ── API 404 handler (Express 5 safe) ─────────────────────────────────────────
 app.use("/api", (_req, res) => {

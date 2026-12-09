@@ -14,6 +14,7 @@ const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 
 let discordSchemaPromise;
 let referralSchemaPromise;
+let streakSchemaPromise;
 export async function ensureReferralSchema() {
   if (!referralSchemaPromise) {
     referralSchemaPromise = (async () => {
@@ -36,6 +37,31 @@ export async function ensureDiscordSchema() {
     })().catch((error) => { discordSchemaPromise = null; throw error; });
   }
   return discordSchemaPromise;
+}
+
+export async function ensureStreakSchema() {
+  if (!streakSchemaPromise) {
+    streakSchemaPromise = (async () => {
+      await db()`CREATE TABLE IF NOT EXISTS streak_apps (
+        id BIGSERIAL PRIMARY KEY,
+        email TEXT NOT NULL,
+        name TEXT NOT NULL,
+        test_start_date DATE NOT NULL,
+        reminder_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`;
+      await db()`CREATE TABLE IF NOT EXISTS streak_logs (
+        id BIGSERIAL PRIMARY KEY,
+        app_id BIGINT NOT NULL REFERENCES streak_apps(id) ON DELETE CASCADE,
+        log_date DATE NOT NULL,
+        tester_count INTEGER NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(app_id, log_date)
+      )`;
+    })().catch((error) => { streakSchemaPromise = null; throw error; });
+  }
+  return streakSchemaPromise;
 }
 
 function db() {
@@ -824,4 +850,65 @@ export async function getStats() {
       ).toFixed(1);
     })(),
   };
+}
+
+
+// ── Streak checker data ───────────────────────────────────────────────────────
+export async function getStreakAppsByEmail(email) {
+  await ensureStreakSchema();
+  const apps = await db()`
+    SELECT id, name, test_start_date, reminder_opt_in, created_at, updated_at
+    FROM streak_apps
+    WHERE LOWER(email) = LOWER(${email})
+    ORDER BY created_at DESC
+  `;
+  if (!apps.length) return [];
+  const ids = apps.map((app) => app.id);
+  const logs = await db()`
+    SELECT app_id, log_date, tester_count
+    FROM streak_logs
+    WHERE app_id = ANY(${ids}::bigint[])
+    ORDER BY log_date ASC
+  `;
+  return apps.map((app) => ({
+    id: String(app.id), name: app.name, testStartDate: app.test_start_date,
+    reminderOptIn: Boolean(app.reminder_opt_in), createdAt: app.created_at, updatedAt: app.updated_at,
+    logs: logs.filter((log) => String(log.app_id) === String(app.id)).map((log) => ({
+      logDate: log.log_date, testerCount: Number(log.tester_count),
+    })),
+  }));
+}
+
+export async function createStreakApp({ email, name, testStartDate, reminderOptIn = false }) {
+  await ensureStreakSchema();
+  const rows = await db()`
+    INSERT INTO streak_apps (email, name, test_start_date, reminder_opt_in)
+    VALUES (${email}, ${name}, ${testStartDate}::date, ${Boolean(reminderOptIn)})
+    RETURNING id, name, test_start_date, reminder_opt_in, created_at, updated_at
+  `;
+  return { ...rows[0], id: String(rows[0].id), testStartDate: rows[0].test_start_date, reminderOptIn: Boolean(rows[0].reminder_opt_in), logs: [] };
+}
+
+export async function saveStreakLog({ email, appId, logDate, testerCount }) {
+  await ensureStreakSchema();
+  const count = Math.max(0, Math.min(100000, Math.round(Number(testerCount))));
+  const rows = await db()`
+    INSERT INTO streak_logs (app_id, log_date, tester_count)
+    SELECT id, ${logDate}::date, ${count}
+    FROM streak_apps
+    WHERE id = ${appId}::bigint AND LOWER(email) = LOWER(${email})
+    ON CONFLICT (app_id, log_date) DO UPDATE SET tester_count = EXCLUDED.tester_count
+    RETURNING app_id, log_date, tester_count
+  `;
+  return rows[0] ? { logDate: rows[0].log_date, testerCount: Number(rows[0].tester_count) } : null;
+}
+
+export async function updateStreakReminder({ email, appId, optIn }) {
+  await ensureStreakSchema();
+  const rows = await db()`
+    UPDATE streak_apps SET reminder_opt_in = ${Boolean(optIn)}, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${appId}::bigint AND LOWER(email) = LOWER(${email})
+    RETURNING id, reminder_opt_in
+  `;
+  return rows[0] ? { id: String(rows[0].id), reminderOptIn: Boolean(rows[0].reminder_opt_in) } : null;
 }

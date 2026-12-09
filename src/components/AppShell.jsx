@@ -57,6 +57,7 @@ const TABS_LOGGED_IN = [
 ];
 
 const RESOURCE_LINKS = [
+  { to: "/streak-checker", label: "Streak Checker" },
   { to: "/faq", label: "FAQ" },
   { to: "/blog", label: "Learn" },
   { to: "/contact", label: "Contact" },
@@ -239,6 +240,7 @@ export default function AppShell({ children }) {
           <div className="container global-footer-inner">
             <span>Questions before you start? <a href="mailto:support@trlabs.tech">support@trlabs.tech</a></span>
             <nav aria-label="Resources and contact">
+              <Link to="/streak-checker">Streak Checker</Link>
               <Link to="/faq">FAQ</Link>
               <Link to="/blog">Learn</Link>
               <Link to="/contact">Contact</Link>
