@@ -274,6 +274,18 @@ export default function Checkout() {
       return;
     }
     try {
+      if (whopCompleted) {
+        const verifyRes = await fetch(`${apiBase}/api/projects/${projectId}/whop-verify`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        const verifyData = await verifyRes.json();
+        if (verifyData.ok && verifyData.status === "paid") {
+          setPaymentStatus("confirmed");
+          setStep("success");
+          return;
+        }
+      }
       const res = await fetch(`${apiBase}/api/projects/${projectId}`, {
         headers: { Authorization: `Bearer ${session.token}` }
       });
@@ -877,7 +889,7 @@ export default function Checkout() {
               Amount: {amount} {currency}
             </p>
             <div style={{ marginTop: 20, fontSize: 12, color: "#8899aa" }}>
-              {paymentTimedOut ? "Payment is being confirmed, we'll notify you." : "Checking payment status…"}
+              {paymentTimedOut ? "Payment is being confirmed, we'll notify you." : "Confirming your payment…"}
             </div>
           </div>
         </GlassCard>

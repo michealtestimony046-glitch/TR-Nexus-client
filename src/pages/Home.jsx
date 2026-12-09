@@ -79,7 +79,19 @@ const ALL_STYLES = `
 }
 @keyframes scroll-bounce {
   0%,100% { transform: translateX(-50%) translateY(0); }
-  50%     { transform: translateX(-50%) translateY(8px); }
+  50%     { transform: translateX(-50%) translateY(7px); }
+}
+.hero-scroll-button {
+  width: 54px; height: 54px; padding: 0; border-radius: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(56,189,248,0.28);
+  background: rgba(5,12,24,0.78); color: rgba(125,211,252,0.86);
+  box-shadow: 0 12px 34px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  cursor: pointer; transition: border-color .2s, background .2s, color .2s;
+}
+.hero-scroll-button:hover {
+  border-color: rgba(56,189,248,0.65); background: rgba(14,40,67,0.88); color: #fff;
 }
 @keyframes live-blink {
   0%,100% { opacity:1; } 50% { opacity:0.2; }
@@ -587,14 +599,18 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Scroll arrow */}
-        <div style={{ position:"absolute", bottom:28, left:"50%",
-          animation:"scroll-bounce 2.2s ease-in-out infinite",
-          color:"rgba(56,189,248,0.4)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        {/* Scroll control stays inside the hero's visual boundary. */}
+        <button
+          type="button"
+          className="hero-scroll-button"
+          aria-label="Scroll to services"
+          onClick={() => document.getElementById("what-we-do")?.scrollIntoView({ behavior: "smooth" })}
+          style={{ position:"absolute", bottom:24, left:"50%", animation:"scroll-bounce 2.2s ease-in-out infinite", zIndex:3 }}
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M12 5v14M5 12l7 7 7-7"/>
           </svg>
-        </div>
+        </button>
       </section>
 
       <section className="publication-promise" aria-labelledby="publication-promise-title">
@@ -632,7 +648,7 @@ export default function Home() {
       {/* ══════════════════════════════════════════════
           SECTION 2 — WHAT WE DO
       ══════════════════════════════════════════════ */}
-      <section style={{ padding:"96px 24px", background:"#050810" }}>
+      <section id="what-we-do" style={{ padding:"96px 24px", background:"#050810" }}>
         <div style={{ maxWidth:1100, margin:"0 auto" }}>
           <div style={{ textAlign:"center", marginBottom:56 }}>
             <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:"#38bdf8",

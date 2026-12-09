@@ -153,7 +153,7 @@ export async function processWhopEvent(event, deps = {}) {
       return { kind: "manual-review-amount" };
     }
 
-    const promoCode = promoCodeValue(payment.promo_code);
+    const promoCode = promoCodeValue(payment.promo_code ?? payment.promo_code_id);
     const referralCode = normalizeReferralCode(project.referral_code) || "none";
     const paidAt = payment.paid_at || payment.created_at || event.timestamp || event.created_at || new Date().toISOString();
     const paymentToSave = {

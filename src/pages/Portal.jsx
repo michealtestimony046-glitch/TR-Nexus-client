@@ -481,6 +481,7 @@ export default function Portal() {
   // even though `projects` gets a new array reference every 10s from polling.
   const autoOpenedRef = useRef(false);
   const discordContinuationRef = useRef("");
+  const whopVerifyStartedRef = useRef(new Set());
 
   // ── Initial load ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -545,33 +546,20 @@ export default function Portal() {
     return () => clearInterval(interval);
   }, [session]);
 
-  // Opening a project verifies its saved Whop checkout server-side. Depend on
-  // its ID rather than the refreshed projects array to avoid repeat requests.
   useEffect(() => {
-    if (!session?.token || !activeProjectId) return;
-    let cancelled = false;
-    fetch(`${apiBase}/api/projects/${activeProjectId}`, {
-      headers: { Authorization: `Bearer ${session.token}` },
-    }).then((response) => response.json()).then((data) => {
-      if (cancelled || !data.ok || !data.project) return;
-      setProjects((current) => {
-        const index = current.findIndex((project) => project.id === activeProjectId);
-        if (index < 0) return current;
-        const existing = current[index];
-        const verifiedPayment = data.project.payment || {};
-        const payment = { ...existing.payment, ...verifiedPayment };
-        if (existing.status === data.project.status &&
-            existing.payment?.status === payment.status &&
-            existing.payment?.amount_paid === payment.amount_paid &&
-            existing.payment?.discount_amount === payment.discount_amount &&
-            existing.payment?.promo_code === payment.promo_code) return current;
-        const next = [...current];
-        next[index] = { ...existing, status: data.project.status, payment };
-        return next;
+    if (!session) return;
+    const currentSession = getSession();
+    projects
+      .filter((project) => project?.payment?.status !== "paid" && project?.payment?.whop_checkout_configuration_id)
+      .forEach((project) => {
+        if (whopVerifyStartedRef.current.has(project.id)) return;
+        whopVerifyStartedRef.current.add(project.id);
+        fetch(`${apiBase}/api/projects/${encodeURIComponent(project.id)}/whop-verify`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${currentSession?.token || session.token}` },
+        }).catch((error) => console.error("[Portal] Whop verification request failed:", error));
       });
-    }).catch((error) => console.warn("[Portal] Project payment verification failed:", error.message));
-    return () => { cancelled = true; };
-  }, [activeProjectId, session]);
+  }, [projects, session]);
 
   // ── Load messages when selected project changes ───────────────────────────
   useEffect(() => {

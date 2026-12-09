@@ -22,13 +22,15 @@ import {
 import {
   createWhopClient,
   createWhopCheckoutConfigurationInput,
+  findCompletedWhopPayment,
   getWhopPlanId,
   isWhopConfigured,
   getWhopEnvironment,
   advertisedPrice,
+  WHOP_API_KEY,
 } from "../whop.js";
 import { createTicket, notifyTicket } from "../discordTicket.js";
-import { verifyProjectWhopPayment } from "./whop.js";
+import { verifyProjectWhopPayment, processWhopEvent } from "./whop.js";
 import { NEW_PROJECT_SERVICES } from "../../src/services.js";
 import { buildTicketServicePayload, isValidDiscordChannelId } from "../ticket-link.js";
 import { normalizeReferralCode, redactReferralFields, resolveReferralCode } from "../referral.js";
@@ -133,6 +135,42 @@ router.get("/:id", async (req, res, next) => {
   }
 });
 
+// ── POST /api/projects/:id/whop-verify ----------------------------------------
+// Whop can complete a 100% discounted checkout without delivering a webhook.
+// Verify the stored checkout directly and feed a completed payment through the
+// same idempotent recorder used by the webhook handler.
+router.post("/:id/whop-verify", async (req, res) => {
+  const projectId = req.params.id || "unknown";
+  try {
+    const user = await getUser(req);
+    if (!user) return unauthorized(res);
+    const project = await getProjectById(projectId);
+    if (!project || project.email?.toLowerCase() !== user.email.toLowerCase()) {
+      return res.status(404).json({ ok: false, error: "Project not found." });
+    }
+    if (project.payment?.status === "paid") return res.json({ ok: true, status: "paid", project });
+    const planId = getWhopPlanId(project.service);
+    if (!WHOP_API_KEY || !planId) {
+      console.warn("[whop/verify] unavailable", { projectId, apiKeyConfigured: Boolean(WHOP_API_KEY), planConfigured: Boolean(planId) });
+      return res.json({ ok: true, status: "pending", reason: "not_configured" });
+    }
+    const payment = await findCompletedWhopPayment({ project, planId });
+    console.info("[whop/verify] result", {
+      projectId, found: Boolean(payment), paymentId: payment?.id || null,
+      checkoutConfigurationId: payment?.checkout_configuration_id || null,
+      status: payment?.status || null, total: payment?.total?.amount ?? payment?.total ?? null,
+      currency: payment?.currency || null, metadataProjectId: payment?.metadata?.project_id || null,
+    });
+    if (!payment || payment.status !== "paid") return res.json({ ok: true, status: "pending" });
+    const result = await processWhopEvent({ id: `verify_${payment.id}`, api_version: "v1", type: "payment.succeeded", data: payment });
+    const latest = await getProjectById(projectId);
+    return res.json({ ok: true, status: latest?.payment?.status === "paid" ? "paid" : "pending", result: result.kind, project: latest });
+  } catch (error) {
+    console.error("[whop/verify] failed", { projectId, reason: safeWhopErrorMessage(error) });
+    return res.json({ ok: true, status: "pending", reason: "verification_failed" });
+  }
+});
+
 // ── POST /api/projects/:id/whop-checkout -------------------------------------
 router.post("/:id/whop-checkout", async (req, res) => {
   const projectId = req.params.id || "unknown";
@@ -165,7 +203,7 @@ router.post("/:id/whop-checkout", async (req, res) => {
     }
     const frontendUrl = (process.env.FRONTEND_URL || "").trim().replace(/\/$/, "");
     const redirectUrl = frontendUrl
-      ? `${frontendUrl}/checkout/${encodeURIComponent(project.id)}?whop_return=1`
+      ? `${frontendUrl}/checkout/${encodeURIComponent(project.id)}?whop=return&whop_return=1`
       : undefined;
     let checkout;
     try {
@@ -337,20 +375,12 @@ async function handleProjectTicket(req, res, { linkExistingTicketOnly = false } 
       linkExistingTicketOnly,
     });
     if (linkExistingTicketOnly && !payload.existingTicketChannelId) {
-      return res.status(409).json({
-        ok: false,
-        status: "error",
-        code: "EXISTING_TICKET_REQUIRED",
-        error: "This link requires an existing Discord ticket.",
-        reason: "existing_ticket_required",
-      });
+      return res.status(409).json({ ok: false, status: "error", code: "EXISTING_TICKET_REQUIRED", error: "This link requires an existing Discord ticket.", reason: "existing_ticket_required" });
     }
     console.info("[ticket/link]", { event: "service_request", projectId: existing.id, ticketParamCaptured: payload.existingTicketChannelId ? "yes" : "no", savedOnProject: payload.existingTicketChannelId ? "yes" : "no", sentToTicketService: "yes" });
     const result = await createTicket(payload);
     console.info("[ticket/link]", { event: "service_result", projectId: existing.id, serviceResultStatus: result?.status || "error" });
-    const ticketUrl = result?.url || (result?.channelId
-      ? `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${result.channelId}`
-      : existing.discord_ticket_url || null);
+    const ticketUrl = result?.url || (result?.channelId ? `https://discord.com/channels/${process.env.DISCORD_GUILD_ID || ""}/${result.channelId}` : existing.discord_ticket_url || null);
     if (result?.channelId) await saveProjectDiscordTicket(existing.id, { channelId: result.channelId, url: ticketUrl }).catch((error) => console.error("[projects/ticket] channel save failed:", error?.message || error));
     if (!result?.ok) {
       return res.status(502).json({

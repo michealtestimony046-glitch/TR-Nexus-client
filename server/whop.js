@@ -63,6 +63,24 @@ export function createWhopClient() {
   });
 }
 
+export async function findCompletedWhopPayment({ project, planId, client = createWhopClient() }) {
+  const reference = project?.payment?.whop_checkout_configuration_id || project?.payment?.whop_checkout_session_id || "";
+  const createdAfter = project?.payment?.checkout_created_at || project?.submitted_at || undefined;
+  const page = await client.payments.list({
+    mode: "account_sales",
+    ...(WHOP_COMPANY_ID ? { account_id: WHOP_COMPANY_ID } : {}),
+    plan_id: planId, status: "paid",
+    ...(createdAfter ? { created_after: new Date(createdAfter).toISOString() } : {}),
+    first: 100, order: "created_at", direction: "desc",
+  });
+  const payments = Array.isArray(page?.data) ? page.data : [];
+  return payments.find((payment) =>
+    (reference && payment?.checkout_configuration_id === reference) ||
+    payment?.metadata?.project_id === project?.id ||
+    payment?.metadata?.projectId === project?.id
+  ) || null;
+}
+
 export function verifyWhopWebhook(rawBody, headers) {
   return unwrapWebhook(rawBody, {
     headers,
