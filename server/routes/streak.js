@@ -9,6 +9,8 @@ import {
 } from "../store.js";
 
 const router = Router();
+export const STREAK_API_PREFIX = "/api/streak";
+export const STREAK_APPS_ROUTE = "/apps";
 const usageEvents = new Map();
 
 function getToken(req) {
@@ -26,6 +28,12 @@ function clientKey(req) {
 
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+}
+
+function validTimezone(value) {
+  const timezone = String(value || "UTC").trim().slice(0, 80);
+  try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); return timezone; }
+  catch { return "UTC"; }
 }
 
 function safeEvent(name) {
@@ -55,6 +63,7 @@ router.get("/profile", (req, res) => {
   return res.json({ ok: true, profile: {
     name: user.name || "", email: user.email || "",
     discord: user.discordUserId ? { connected: true, id: user.discordUserId, username: user.discordUsername || null } : { connected: false },
+    reminders: { emailAvailable: Boolean(process.env.RESEND_API_KEY), discordAvailable: Boolean(process.env.DISCORD_BOT_TOKEN) },
   }});
 });
 
@@ -63,11 +72,11 @@ router.get("/apps", async (req, res) => {
   catch (error) { console.error("[streak/apps] get failed", { reason: error.message }); return res.status(500).json({ ok: false, error: "Could not load saved apps." }); }
 });
 
-router.post("/apps", async (req, res) => {
+router.post(STREAK_APPS_ROUTE, async (req, res) => {
   const name = String(req.body?.name || "").trim().slice(0, 120);
   const testStartDate = String(req.body?.testStartDate || "");
   if (!name || !validDate(testStartDate)) return res.status(400).json({ ok: false, error: "Add an app name and a valid test start date." });
-  try { return res.status(201).json({ ok: true, app: await createStreakApp({ email: req.streakUser.email, name, testStartDate, reminderOptIn: req.body?.reminderOptIn === true }) }); }
+  try { return res.status(201).json({ ok: true, app: await createStreakApp({ email: req.streakUser.email, name, testStartDate, reminderOptIn: req.body?.reminderOptIn === true, reminderTimezone: validTimezone(req.body?.reminderTimezone) }) }); }
   catch (error) { console.error("[streak/apps] create failed", { reason: error.message }); return res.status(500).json({ ok: false, error: "Could not save this app." }); }
 });
 
@@ -83,10 +92,15 @@ router.post("/apps/:id/logs", async (req, res) => {
 });
 
 router.post("/apps/:id/reminder", async (req, res) => {
+  const channel = req.body?.channel === "discord" ? "discord" : req.body?.channel === "email" || !req.body?.channel ? "email" : null;
+  if (!channel) return res.status(400).json({ ok: false, error: "Choose email or Discord reminders." });
+  if (channel === "discord" && !req.streakUser.discordUserId) return res.status(400).json({ ok: false, error: "Connect Discord before enabling Discord reminders." });
+  if (channel === "discord" && !process.env.DISCORD_BOT_TOKEN) return res.status(503).json({ ok: false, error: "Daily Discord reminders are not configured yet." });
+  if (channel === "email" && !process.env.RESEND_API_KEY) return res.status(503).json({ ok: false, error: "Daily email reminders are not configured yet." });
   try {
-    const result = await updateStreakReminder({ email: req.streakUser.email, appId: req.params.id, optIn: req.body?.optIn === true });
+    const result = await updateStreakReminder({ email: req.streakUser.email, appId: req.params.id, channel, optIn: req.body?.optIn === true, reminderTimezone: validTimezone(req.body?.reminderTimezone) });
     if (!result) return res.status(404).json({ ok: false, error: "Saved app not found." });
-    return res.json({ ok: true, ...result });
+    return res.json({ ok: true, ...result, channel });
   } catch (error) { console.error("[streak/reminder] update failed", { reason: error.message }); return res.status(500).json({ ok: false, error: "Could not update reminders." }); }
 });
 

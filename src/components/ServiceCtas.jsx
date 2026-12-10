@@ -12,13 +12,13 @@ export function ServiceCtas({ compact = false }) {
 }
 
 export function StreakCheckerPreview({ compact = false }) {
-  return <section className={`streak-preview${compact ? " compact" : ""}`} aria-label="Free Streak Checker preview">
+  return <section className={`streak-preview${compact ? " compact" : ""}`} aria-label="Streak Checker preview">
     <div className="streak-preview-card">
       <div className="streak-preview-ring" aria-label="Day 9 of 14"><span><strong>Day 9</strong><small>of 14</small></span></div>
       <div className="streak-preview-copy">
         <div className="streak-preview-top"><span className="streak-preview-risk">At risk</span><span className="section-tag">// Free tool</span></div>
-        <h2>Track your 14-day testing streak, free</h2>
-        <ul><li>See if your streak is safe</li><li>Simulate dropouts</li><li>Keep a daily log</li></ul>
+        <h2>Check if your 14-day streak is safe</h2>
+        <ul><li>Check your streak risk</li><li>Simulate tester dropouts</li><li>Keep a daily tester log in My Tests</li></ul>
         <Link className="btn btn-primary" to="/streak-checker">Open Streak Checker</Link>
       </div>
     </div>

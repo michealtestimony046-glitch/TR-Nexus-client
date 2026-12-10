@@ -48,9 +48,13 @@ export async function ensureStreakSchema() {
         name TEXT NOT NULL,
         test_start_date DATE NOT NULL,
         reminder_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+        discord_reminder_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+        reminder_timezone TEXT NOT NULL DEFAULT 'UTC',
         created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`;
+      await db()`ALTER TABLE streak_apps ADD COLUMN IF NOT EXISTS discord_reminder_opt_in BOOLEAN NOT NULL DEFAULT FALSE`;
+      await db()`ALTER TABLE streak_apps ADD COLUMN IF NOT EXISTS reminder_timezone TEXT NOT NULL DEFAULT 'UTC'`;
       await db()`CREATE TABLE IF NOT EXISTS streak_logs (
         id BIGSERIAL PRIMARY KEY,
         app_id BIGINT NOT NULL REFERENCES streak_apps(id) ON DELETE CASCADE,
@@ -58,6 +62,14 @@ export async function ensureStreakSchema() {
         tester_count INTEGER NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(app_id, log_date)
+      )`;
+      await db()`CREATE TABLE IF NOT EXISTS streak_reminder_deliveries (
+        app_id BIGINT NOT NULL REFERENCES streak_apps(id) ON DELETE CASCADE,
+        reminder_date DATE NOT NULL,
+        channel TEXT NOT NULL CHECK (channel IN ('email', 'discord')),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed')),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (app_id, reminder_date, channel)
       )`;
     })().catch((error) => { streakSchemaPromise = null; throw error; });
   }
@@ -857,7 +869,7 @@ export async function getStats() {
 export async function getStreakAppsByEmail(email) {
   await ensureStreakSchema();
   const apps = await db()`
-    SELECT id, name, test_start_date, reminder_opt_in, created_at, updated_at
+    SELECT id, name, test_start_date, reminder_opt_in, discord_reminder_opt_in, reminder_timezone, created_at, updated_at
     FROM streak_apps
     WHERE LOWER(email) = LOWER(${email})
     ORDER BY created_at DESC
@@ -872,21 +884,22 @@ export async function getStreakAppsByEmail(email) {
   `;
   return apps.map((app) => ({
     id: String(app.id), name: app.name, testStartDate: app.test_start_date,
-    reminderOptIn: Boolean(app.reminder_opt_in), createdAt: app.created_at, updatedAt: app.updated_at,
+    reminderOptIn: Boolean(app.reminder_opt_in), discordReminderOptIn: Boolean(app.discord_reminder_opt_in),
+    reminderTimezone: app.reminder_timezone || "UTC", createdAt: app.created_at, updatedAt: app.updated_at,
     logs: logs.filter((log) => String(log.app_id) === String(app.id)).map((log) => ({
       logDate: log.log_date, testerCount: Number(log.tester_count),
     })),
   }));
 }
 
-export async function createStreakApp({ email, name, testStartDate, reminderOptIn = false }) {
+export async function createStreakApp({ email, name, testStartDate, reminderOptIn = false, reminderTimezone = "UTC" }) {
   await ensureStreakSchema();
   const rows = await db()`
-    INSERT INTO streak_apps (email, name, test_start_date, reminder_opt_in)
-    VALUES (${email}, ${name}, ${testStartDate}::date, ${Boolean(reminderOptIn)})
-    RETURNING id, name, test_start_date, reminder_opt_in, created_at, updated_at
+    INSERT INTO streak_apps (email, name, test_start_date, reminder_opt_in, reminder_timezone)
+    VALUES (${email}, ${name}, ${testStartDate}::date, ${Boolean(reminderOptIn)}, ${reminderTimezone})
+    RETURNING id, name, test_start_date, reminder_opt_in, discord_reminder_opt_in, reminder_timezone, created_at, updated_at
   `;
-  return { ...rows[0], id: String(rows[0].id), testStartDate: rows[0].test_start_date, reminderOptIn: Boolean(rows[0].reminder_opt_in), logs: [] };
+  return { ...rows[0], id: String(rows[0].id), testStartDate: rows[0].test_start_date, reminderOptIn: Boolean(rows[0].reminder_opt_in), discordReminderOptIn: Boolean(rows[0].discord_reminder_opt_in), reminderTimezone: rows[0].reminder_timezone || "UTC", logs: [] };
 }
 
 export async function saveStreakLog({ email, appId, logDate, testerCount }) {
@@ -903,12 +916,52 @@ export async function saveStreakLog({ email, appId, logDate, testerCount }) {
   return rows[0] ? { logDate: rows[0].log_date, testerCount: Number(rows[0].tester_count) } : null;
 }
 
-export async function updateStreakReminder({ email, appId, optIn }) {
+export async function updateStreakReminder({ email, appId, channel = "email", optIn, reminderTimezone = "UTC" }) {
+  await ensureStreakSchema();
+  const rows = channel === "discord"
+    ? await db()`UPDATE streak_apps SET discord_reminder_opt_in = ${Boolean(optIn)}, reminder_timezone = ${reminderTimezone}, updated_at = CURRENT_TIMESTAMP WHERE id = ${appId}::bigint AND LOWER(email) = LOWER(${email}) RETURNING id, discord_reminder_opt_in`
+    : await db()`UPDATE streak_apps SET reminder_opt_in = ${Boolean(optIn)}, reminder_timezone = ${reminderTimezone}, updated_at = CURRENT_TIMESTAMP WHERE id = ${appId}::bigint AND LOWER(email) = LOWER(${email}) RETURNING id, reminder_opt_in`;
+  return rows[0] ? { id: String(rows[0].id), reminderOptIn: Boolean(channel === "discord" ? rows[0].discord_reminder_opt_in : rows[0].reminder_opt_in), channel } : null;
+}
+
+export async function getStreakReminderTargets() {
   await ensureStreakSchema();
   const rows = await db()`
-    UPDATE streak_apps SET reminder_opt_in = ${Boolean(optIn)}, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ${appId}::bigint AND LOWER(email) = LOWER(${email})
-    RETURNING id, reminder_opt_in
+    SELECT sa.id, sa.email, sa.name, sa.reminder_opt_in, sa.discord_reminder_opt_in, sa.reminder_timezone,
+      account.discord_user_id, COALESCE(latest.tester_count, 0) AS latest_tester_count
+    FROM streak_apps sa
+    LEFT JOIN accounts account ON LOWER(account.email) = LOWER(sa.email)
+    LEFT JOIN LATERAL (
+      SELECT tester_count FROM streak_logs WHERE app_id = sa.id ORDER BY log_date DESC LIMIT 1
+    ) latest ON TRUE
+    WHERE sa.reminder_opt_in = TRUE OR sa.discord_reminder_opt_in = TRUE
   `;
-  return rows[0] ? { id: String(rows[0].id), reminderOptIn: Boolean(rows[0].reminder_opt_in) } : null;
+  return rows.map((row) => ({
+    appId: String(row.id), email: row.email, name: row.name,
+    emailReminder: Boolean(row.reminder_opt_in), discordReminder: Boolean(row.discord_reminder_opt_in),
+    reminderTimezone: row.reminder_timezone || "UTC", discordUserId: row.discord_user_id || null,
+    latestTesterCount: Number(row.latest_tester_count || 0),
+  }));
+}
+
+export async function claimStreakReminderDelivery({ appId, reminderDate, channel }) {
+  await ensureStreakSchema();
+  const rows = await db()`
+    INSERT INTO streak_reminder_deliveries (app_id, reminder_date, channel, status)
+    VALUES (${appId}::bigint, ${reminderDate}::date, ${channel}, 'pending')
+    ON CONFLICT (app_id, reminder_date, channel) DO UPDATE
+      SET status = 'pending', updated_at = CURRENT_TIMESTAMP
+      WHERE streak_reminder_deliveries.status = 'failed'
+        OR (streak_reminder_deliveries.status = 'pending' AND streak_reminder_deliveries.updated_at < CURRENT_TIMESTAMP - INTERVAL '20 minutes')
+    RETURNING app_id
+  `;
+  return rows.length > 0;
+}
+
+export async function finishStreakReminderDelivery({ appId, reminderDate, channel, sent }) {
+  await ensureStreakSchema();
+  await db()`
+    UPDATE streak_reminder_deliveries SET status = ${sent ? "sent" : "failed"}, updated_at = CURRENT_TIMESTAMP
+    WHERE app_id = ${appId}::bigint AND reminder_date = ${reminderDate}::date AND channel = ${channel}
+  `;
 }

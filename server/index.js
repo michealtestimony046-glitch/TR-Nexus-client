@@ -5,9 +5,10 @@ import MemoryStore from "memorystore";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import whopRoutes from "./routes/whop.js";
-import streakRoutes from "./routes/streak.js";
+import streakRoutes, { STREAK_API_PREFIX } from "./routes/streak.js";
 import passportInstance from "./passport.js";
 import { buildProjectInitializationWebhook } from "./project-init-webhook.js";
+import { startStreakReminderScheduler } from "./streak-reminders.js";
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -136,7 +137,7 @@ app.get("/api/health", (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
-app.use("/api/streak", streakRoutes);
+app.use(STREAK_API_PREFIX, streakRoutes);
 
 // ── API 404 handler (Express 5 safe) ─────────────────────────────────────────
 app.use("/api", (_req, res) => {
@@ -185,5 +186,6 @@ app.listen(PORT, "0.0.0.0", () => {
   console.info(`[startup] Whop configuration: ${whopConfigStatus}`);
   console.log(`\n╔═══════════════════════════════════════════════════╗\n║                                                     ║\n║        ▲ T&R LABS — CORE API ▲                   ║\n║        Operational Systems Online                  ║\n║                                                     ║\n╠═══════════════════════════════════════════════════╣\n║  ● Port         : ${String(PORT).padEnd(33)}║\n║  ● Mode         : ${(isProd ? "PRODUCTION" : "DEVELOPMENT").padEnd(33)}║\n║  ● Body limit   : ${"20mb".padEnd(33)}║\n║  ● Boot time    : ${ts.padEnd(33)}║\n║  ● Status       : ${"ALL SYSTEMS NOMINAL".padEnd(33)}║\n║                                                     ║\n╚═══════════════════════════════════════════════════╝\n  `);
 
+  startStreakReminderScheduler();
   if (isProd) startKeepAlive();
 });

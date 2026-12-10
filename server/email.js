@@ -1,12 +1,15 @@
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+function getResend() {
+  if (!process.env.RESEND_API_KEY) throw new Error("email_sender_not_configured");
+  return new Resend(process.env.RESEND_API_KEY);
+}
 
 const FROM = process.env.FROM_EMAIL || "T&R Labs <onboarding@resend.dev>";
 const REPLY_TO = "support@trlabs.tech";
 
 export async function sendVerificationEmail(email, code) {
-  const { error } = await resend.emails.send({
+  const { error } = await getResend().emails.send({
     from: FROM,
     to: email,
     reply_to: REPLY_TO,
@@ -40,7 +43,7 @@ export async function sendVerificationEmail(email, code) {
 }
 
 export async function sendResetEmail(email, code) {
-  const { error } = await resend.emails.send({
+  const { error } = await getResend().emails.send({
     from: FROM,
     to: email,
     reply_to: REPLY_TO,
@@ -69,6 +72,17 @@ export async function sendResetEmail(email, code) {
   </table>
 </body>
 </html>`,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendStreakDailyReminder({ email, appName, localDate, testerCount }) {
+  const { error } = await getResend().emails.send({
+    from: FROM,
+    to: email,
+    reply_to: REPLY_TO,
+    subject: `Daily tester check for ${appName}`,
+    text: `It’s time to check today’s tester count for ${appName}. Your latest saved count is ${testerCount}. Add today’s count in My Tests: https://portal.trlabs.tech/my-tests\n\nReminder date: ${localDate}\n\nYou can turn off daily reminders from the app’s My Tests page.`,
   });
   if (error) throw new Error(error.message);
 }

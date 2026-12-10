@@ -72,6 +72,10 @@ function Brand() {
   );
 }
 
+function accountLabel(session) {
+  return String(session?.username || session?.name || "Account").trim() || "Account";
+}
+
 // Returns { unreadCount, firstUnreadProjectId, firstUnreadMessages }
 async function fetchUnreadInfo() {
   const s = getSession();
@@ -222,7 +226,7 @@ export default function AppShell({ children }) {
                     </svg>
                     Portal
                   </NavLink>
-<span className="nav-user-name">{session.name?.split(" ")[0] || "Account"}</span>
+                  <span className="nav-user-name" title={accountLabel(session)}>{accountLabel(session)}</span>
                   <button className="nav-logout" onClick={logout}>Sign Out</button>
                 </div>
               ) : (
