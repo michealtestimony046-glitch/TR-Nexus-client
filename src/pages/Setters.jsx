@@ -18,6 +18,29 @@ const defaultSettings = { pay_per_qualified_lead: 5, weekly_lead_cap: 10, payout
   { id: "agree_rules", label: "I agree to the setter rules", type: "checkbox", required: true },
 ], stage_names: [], message_templates: {}, discord_ids: {}, invite_expiry_hours: 72, invite_max_uses: 1, training_required_before_logging: false };
 
+function normalizeApplicationQuestions(configuredQuestions) {
+  const questions = Array.isArray(configuredQuestions) && configuredQuestions.length
+    ? configuredQuestions.map((question) => ({ ...question }))
+    : [...defaultSettings.application_questions];
+  const defaults = defaultSettings.application_questions;
+  const platformQuestion = defaults.find((question) => question.id === "platforms");
+  const otherQuestion = defaults.find((question) => question.id === "other_platforms");
+  const accountAgeQuestion = defaults.find((question) => question.id === "platforms_account_age");
+  let platformIndex = questions.findIndex((question) => question.id === "platforms");
+  if (platformIndex < 0) {
+    const legacyIndex = questions.findIndex((question) => question.id === "platforms_account_age");
+    platformIndex = legacyIndex < 0 ? questions.findIndex((question) => question.id === "discord_username") + 1 : legacyIndex;
+    if (platformIndex < 0) platformIndex = questions.length;
+    questions.splice(platformIndex, 0, platformQuestion);
+  } else questions[platformIndex] = platformQuestion;
+  const otherIndex = questions.findIndex((question) => question.id === "other_platforms");
+  if (otherIndex < 0) questions.splice(platformIndex + 1, 0, otherQuestion);
+  else questions[otherIndex] = otherQuestion;
+  const accountAgeIndex = questions.findIndex((question) => question.id === "platforms_account_age");
+  if (accountAgeIndex >= 0) questions[accountAgeIndex] = accountAgeQuestion;
+  return questions;
+}
+
 function api(path, options = {}) {
   const session = getSession();
   const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) };
@@ -42,10 +65,10 @@ function LoginPrompt() { return <Card className="setter-login-prompt"><span clas
 
 function ApplicantView() {
   const [data, setData] = useState(null); const [config, setConfig] = useState(defaultSettings); const [answers, setAnswers] = useState({}); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [done, setDone] = useState(false); const wantsApply = new URLSearchParams(useLocation().search).has("apply");
-  useEffect(() => { Promise.all([api("/api/setters/me"), api("/api/setters/config")]).then(([me, cfg]) => { setData(me.data); if (cfg.data.settings) setConfig({ ...defaultSettings, ...cfg.data.settings }); }); }, []);
+  useEffect(() => { Promise.all([api("/api/setters/me"), api("/api/setters/config")]).then(([me, cfg]) => { setData(me.data); if (cfg.data.settings) setConfig({ ...defaultSettings, ...cfg.data.settings, application_questions: normalizeApplicationQuestions(cfg.data.settings.application_questions) }); }); }, []);
   if (data?.setter || data?.application) { const a = data.setter || data.application; const status = data.setter ? "approved" : a.status; return <main className="setter-page"><div className="setter-container"><SectionTitle eyebrow="Your setter application" title="Application status"><Badge tone={status === "declined" ? "red" : status === "approved" ? "green" : "gold"}>{status}</Badge></SectionTitle><Card><div className="setter-timeline">{["Applied", "Under review", status === "declined" ? "Declined" : "Approved"].map((step, i) => <div className={`setter-timeline-item ${i <= (status === "approved" ? 2 : status === "declined" ? 2 : 1) ? "active" : ""}`} key={step}><span>{i + 1}</span><div><strong>{step}</strong><small>{i === 0 ? new Date(a.applied_at).toLocaleDateString() : i === 1 ? "Our team reviews each application" : status === "approved" ? "Your setter code is ready" : a.decline_reason || a.admin_message || "We will be in touch"}</small></div></div>)}</div><p className="setter-note">We'll message you on Discord with the next steps.</p>{data.setter && <div className="setter-code"><span>Your setter code</span><strong>{data.setter.setter_code}</strong></div>}</Card></div></main>; }
   if (!wantsApply) return <PublicPage config={{ settings: config }} />;
-  const questions = config.application_questions?.length ? config.application_questions : defaultSettings.application_questions;
+  const questions = normalizeApplicationQuestions(config.application_questions);
   function update(key, value) { setAnswers((old) => ({ ...old, [key]: value })); }
   function toggleSelection(key, option, checked) { update(key, checked ? [...new Set([...(answers[key] || []), option])] : (answers[key] || []).filter((value) => value !== option)); }
   async function submit(e) { e.preventDefault(); setError(""); if (!Array.isArray(answers.platforms) || !answers.platforms.length) { setError("Select at least one platform you will use."); return; } if (answers.platforms.includes("Other") && !String(answers.other_platforms || "").trim()) { setError("Please list the other platform(s) you will use."); return; } setBusy(true); const result = await api("/api/setters/applications", { method: "POST", body: JSON.stringify({ answers }) }); setBusy(false); if (!result.data.ok) setError(result.data.error || "Unable to submit application."); else { setDone(true); setData({ application: result.data.application, role: "client" }); } }
