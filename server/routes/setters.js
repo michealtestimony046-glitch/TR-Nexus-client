@@ -4,10 +4,14 @@ import {
   isValidSetterCode, generateSetterCode, maskWallet, duplicateFlags, auditEntry, publicSetterSettings,
   cleanSetterAnswers, hasRequiredSetterApplicationAnswers,
 } from "../setter-program.js";
-import { getDatabase, validateSession, checkRateLimit } from "../store.js";
+import { getDatabase as defaultGetDatabase, validateSession as defaultValidateSession, checkRateLimit as defaultCheckRateLimit } from "../store.js";
 
+export function createSetterRouter(dependencies = {}) {
+const getDatabase = dependencies.getDatabase || defaultGetDatabase;
+const validateSession = dependencies.validateSession || defaultValidateSession;
+const checkRateLimit = dependencies.checkRateLimit || defaultCheckRateLimit;
 const router = Router();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Tragency001$";
+const ADMIN_PASSWORD = dependencies.adminPassword ?? (process.env.ADMIN_PASSWORD || "Tragency001$");
 let schemaPromise;
 
 async function ensureSchema() {
@@ -131,4 +135,7 @@ router.get("/admin/setters", requireRole("admin", "staff"), async (req, res, nex
 router.post("/admin/test-data/seed", requireRole("admin"), async (req, res, next) => { try { const db = getDatabase(); const email = `setter-test-${Date.now()}@example.test`; const application = await db`INSERT INTO setter_applications (user_id, email, answers, is_test) VALUES (${email}, ${email}, ${JSON.stringify({ full_name: "Test Setter", discord_username: `test-setter-${Date.now()}`, time_zone: "UTC", agree_rules: true })}::jsonb, true) RETURNING id`; await audit(req.setterActor.email, "seed_test_data", "application", application[0].id); return res.json({ ok: true, application_id: application[0].id }); } catch (error) { next(error); } });
 router.delete("/admin/test-data", requireRole("admin"), async (req, res, next) => { try { const db = getDatabase(); const result = await db`DELETE FROM setter_applications WHERE is_test = true`; await db`DELETE FROM setters WHERE is_test = true`; await db`DELETE FROM setter_leads WHERE is_test = true`; await db`DELETE FROM setter_checkins WHERE is_test = true`; await db`DELETE FROM setter_earnings_ledger WHERE is_test = true`; await db`DELETE FROM setter_payouts WHERE is_test = true`; await audit(req.setterActor.email, "delete_test_data", "test_data", null); return res.json({ ok: true, deleted: result.count ?? null }); } catch (error) { next(error); } });
 
-export default router;
+return router;
+}
+
+export default createSetterRouter();
