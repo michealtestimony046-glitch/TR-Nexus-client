@@ -16,6 +16,7 @@ import FAQ from "./pages/FAQ.jsx";
 import Blog from "./pages/Blog.jsx";
 import Contact from "./pages/Contact.jsx";
 import StreakChecker from "./pages/StreakChecker.jsx";
+import Setters from "./pages/Setters.jsx";
 import { captureTicketLink } from "./ticket-link.js";
 import { captureReferralLink } from "./referral.js";
 
@@ -100,6 +101,8 @@ export default function App() {
             <Route path="/login" element={<Auth />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/setters" element={<Setters />} />
+            <Route path="/admin/setters" element={<Setters admin />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AppShell>

@@ -965,3 +965,6 @@ export async function finishStreakReminderDelivery({ appId, reminderDate, channe
     WHERE app_id = ${appId}::bigint AND reminder_date = ${reminderDate}::date AND channel = ${channel}
   `;
 }
+
+// Additive database accessor for the feature-flagged setter program.
+export function getDatabase() { return db(); }

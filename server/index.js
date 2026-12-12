@@ -6,6 +6,7 @@ import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import whopRoutes from "./routes/whop.js";
 import streakRoutes, { STREAK_API_PREFIX } from "./routes/streak.js";
+import setterRoutes from "./routes/setters.js";
 import passportInstance from "./passport.js";
 import { buildProjectInitializationWebhook } from "./project-init-webhook.js";
 import { startStreakReminderScheduler } from "./streak-reminders.js";
@@ -138,6 +139,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use(STREAK_API_PREFIX, streakRoutes);
+app.use("/api/setters", setterRoutes);
 
 // ── API 404 handler (Express 5 safe) ─────────────────────────────────────────
 app.use("/api", (_req, res) => {
