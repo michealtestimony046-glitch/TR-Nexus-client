@@ -15,7 +15,8 @@ const routeMeta = {
   '/portal': ['Client Portal | T&R Labs', 'View T&R Labs project updates and support.'],
   '/intake': ['Service Intake | T&R Labs', 'Submit a service request to T&R Labs.'],
   '/login': ['Sign in | T&R Labs', 'Sign in to your T&R Labs account.'],
-  '/settings': ['Account Settings | T&R Labs', 'Manage your T&R Labs account settings.']
+  '/settings': ['Account Settings | T&R Labs', 'Manage your T&R Labs account settings.'],
+  '/setters': ['Setters Wanted | T&R Labs', 'Become a T&R Labs setter and earn based on qualified leads.']
 };
 const socialTags = (url, title, description, checker = false) => { const image = checker ? 'https://portal.trlabs.tech/og-streak-checker.png' : 'https://portal.trlabs.tech/og-image.png?v=2'; const alt = checker ? 'Streak Checker by T&R Labs: check whether a Google Play 14-day streak is safe, simulate tester dropouts, and keep a daily log.' : "T&R Labs: pass Google Play's 12-tester, 14-day closed testing requirement with real testers and daily streak monitoring."; return `<title>${title}</title><meta name="description" content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="https://portal.trlabs.tech${url}"><meta property="og:image" content="${image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="${alt}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${alt}">`; };
 

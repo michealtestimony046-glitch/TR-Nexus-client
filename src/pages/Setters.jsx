@@ -4,7 +4,7 @@ import { apiBase, getSession } from "../auth.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import "../setter-program.css";
 
-const enabled = import.meta.env.VITE_SETTER_PROGRAM_ENABLED === "true";
+const enabled = import.meta.env.VITE_SETTER_PROGRAM_ENABLED !== "false";
 const tabs = ["Applications", "Active setters", "Leads", "Check-ins", "Payouts", "Settings"];
 const defaultSettings = { pay_per_qualified_lead: 5, weekly_lead_cap: 10, payout_minimum: 15, checkin_pause_days: 3, time_zones: ["UTC"], application_questions: [], stage_names: [], message_templates: {}, discord_ids: {}, invite_expiry_hours: 72, invite_max_uses: 1, training_required_before_logging: false };
 
@@ -50,4 +50,3 @@ function AdminShell({ password }) { const [tab, setTab] = useState("Applications
 }
 
 export default function Setters({ admin = false }) { const { session } = useAuth(); if (!enabled) return <Navigate to="/" replace />; if (admin) { const key = localStorage.getItem("setter_admin_key"); return key ? <AdminShell password={key} /> : <AdminLogin onLogin={() => location.reload()} />; } return session ? <ApplicantView /> : <main className="setter-page"><div className="setter-container"><PublicPage config={{ settings: defaultSettings }} /><LoginPrompt /></div></main>; }
-EOF

@@ -61,7 +61,7 @@ const RESOURCE_LINKS = [
   { to: "/faq", label: "FAQ" },
   { to: "/blog", label: "Learn" },
   { to: "/contact", label: "Contact" },
-  ...(import.meta.env.VITE_SETTER_PROGRAM_ENABLED === "true" ? [{ to: "/setters", label: "Setters" }] : []),
+  ...(import.meta.env.VITE_SETTER_PROGRAM_ENABLED === "false" ? [] : [{ to: "/setters", label: "Setters" }]),
 ];
 
 function Brand() {

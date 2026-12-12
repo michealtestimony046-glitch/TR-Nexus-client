@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-export const SETTER_PROGRAM_ENABLED = process.env.SETTER_PROGRAM_ENABLED === "true";
+export const SETTER_PROGRAM_ENABLED = process.env.SETTER_PROGRAM_ENABLED !== "false";
 
 export const DEFAULT_SETTINGS = {
   pay_per_qualified_lead: 5,

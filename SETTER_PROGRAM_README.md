@@ -12,14 +12,14 @@ The ticket service (`tr-ticket-service`, the repository matching the requested D
 
 ## Enable/disable
 
-Set both values to `true` only when ready:
+The program is enabled by default. To disable it, set both values to `false`:
 
 ```text
-SETTER_PROGRAM_ENABLED=true          # Render/backend
-VITE_SETTER_PROGRAM_ENABLED=true     # Vercel/frontend build
+SETTER_PROGRAM_ENABLED=false         # Render/backend opt-out
+VITE_SETTER_PROGRAM_ENABLED=false    # Vercel/frontend opt-out
 ```
 
-With the backend flag off, `/api/setters/*` returns 404. With the frontend flag off, `/setters` and `/admin/setters` redirect away and no setter navigation is rendered. Set both back to `false` and redeploy to turn the program off without deleting data.
+With the backend flag off, `/api/setters/*` returns 404. With the frontend flag off, `/setters` and `/admin/setters` redirect away and no setter navigation is rendered. Set both to `false` and redeploy to turn the program off without deleting data.
 
 ## Routes
 

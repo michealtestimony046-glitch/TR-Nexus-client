@@ -29,6 +29,6 @@ test("setter settings have the requested safe defaults", () => {
   assert.equal(DEFAULT_SETTINGS.application_questions.length >= 7, true);
 });
 
-test("setter program is closed unless explicitly enabled", () => {
-  assert.equal(SETTER_PROGRAM_ENABLED, false);
+test("setter program is enabled unless explicitly disabled", () => {
+  assert.equal(SETTER_PROGRAM_ENABLED, true);
 });
