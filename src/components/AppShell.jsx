@@ -61,7 +61,6 @@ const RESOURCE_LINKS = [
   { to: "/faq", label: "FAQ" },
   { to: "/blog", label: "Learn" },
   { to: "/contact", label: "Contact" },
-  ...(import.meta.env.VITE_SETTER_PROGRAM_ENABLED === "false" ? [] : [{ to: "/setters", label: "Setters" }]),
 ];
 
 function Brand() {
@@ -128,6 +127,19 @@ export default function AppShell({ children }) {
   const [showChatModal,  setShowChatModal ] = useState(false);
   const [chatMessages,   setChatMessages  ] = useState([]);
   const [chatProjectId,  setChatProjectId ] = useState(null);
+  const [setterEnabled, setSetterEnabled] = useState(true);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`${apiBase}/api/setters/config`).then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (!live) return;
+      setSetterEnabled(response.ok && data.enabled === true);
+    }).catch((error) => {
+      console.error("[AppShell] Setter config request failed:", error);
+    });
+    return () => { live = false; };
+  }, []);
 
   // Scroll to top on route change
   React.useEffect(() => {
@@ -196,6 +208,7 @@ export default function AppShell({ children }) {
   const isPortal = location.pathname === "/portal";
   const isHome = location.pathname === "/";
   const bottomTabs = session ? TABS_LOGGED_IN : TABS;
+  const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
 
   return (
     <div className="shell">
@@ -206,7 +219,7 @@ export default function AppShell({ children }) {
           <div className="container nav-inner">
             <Brand />
             <div className="nav-links">
-              {[...TABS.filter((t) => !t.primary), ...RESOURCE_LINKS].map((t) => (
+              {[...TABS.filter((t) => !t.primary), ...resourceLinks].map((t) => (
                 <NavLink
                   key={t.to}
                   to={t.to}

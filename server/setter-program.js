@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   application_questions: [
     { id: "full_name", label: "Full name", type: "text", required: true },
     { id: "discord_username", label: "Discord username", type: "text", required: true },
-    { id: "platforms", label: "Which platforms will you use? Select all that apply", type: "multiselect", required: true, options: ["X (formerly Twitter)", "Discord", "Facebook", "Other"] },
+    { id: "platforms", label: "Which platforms will you use? Select all that apply", type: "multiselect", required: true, options: ["X (Twitter)", "Facebook", "Telegram", "Instagram", "Discord", "Other"] },
     { id: "other_platforms", label: "Please list the other platform(s)", type: "textarea", required: true, showWhen: { field: "platforms", includes: "Other" } },
     { id: "platforms_account_age", label: "How old are your accounts on these platforms?", type: "textarea", required: true },
     { id: "outreach_experience", label: "Tell us about your outreach experience", type: "textarea", required: true },
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   ],
   stage_names: ["Applied", "Approved", "Joined", "Connected", "Onboarded", "Active", "Paused", "Removed"],
   message_templates: {
-    approval: "Welcome {{name}} — you are approved as setter {{code}}. Your referral link is {{referral_link}}.",
+    approval: "Welcome {{name}} — you are approved as setter {{code}}. Referral: {{referral_link}}. Log leads: {{log_link}}. Check-ins: {{checkin_link}}. Discord invite: {{invite_link}}.",
     decline: "Thanks for applying, {{name}}. We are unable to approve your application at this time.",
     next_steps: "Next steps for {{name}} ({{code}}): join Discord using {{invite_link}}. Your dashboard is coming soon.",
   },
@@ -50,6 +50,19 @@ export function publicSetterSettings(settings = {}) {
   } else if (!applicationQuestions.some((question) => question.id === "other_platforms")) {
     applicationQuestions.splice(platformIndex + 1, 0, otherPlatformsQuestion);
   }
+  const normalizedPlatformIndex = applicationQuestions.findIndex((question) => question.id === "platforms");
+  if (normalizedPlatformIndex >= 0) {
+    const existing = applicationQuestions[normalizedPlatformIndex];
+    const legacyOptions = ["X (formerly Twitter)", "Discord", "Facebook", "Other"];
+    const hasCustomOptions = Array.isArray(existing.options) && existing.options.length
+      && JSON.stringify(existing.options) !== JSON.stringify(legacyOptions);
+    applicationQuestions[normalizedPlatformIndex] = {
+      ...platformQuestion,
+      ...existing,
+      type: "multiselect",
+      options: hasCustomOptions ? existing.options : platformQuestion.options,
+    };
+  }
   return {
     pay_per_qualified_lead: settings.pay_per_qualified_lead ?? DEFAULT_SETTINGS.pay_per_qualified_lead,
     weekly_lead_cap: settings.weekly_lead_cap ?? DEFAULT_SETTINGS.weekly_lead_cap,
@@ -68,8 +81,8 @@ export function cleanSetterAnswers(input) {
   return answers;
 }
 
-export function hasRequiredSetterApplicationAnswers(answers = {}) {
-  const allowedPlatforms = new Set(["X (formerly Twitter)", "Discord", "Facebook", "Other"]);
+export function hasRequiredSetterApplicationAnswers(answers = {}, allowedPlatformOptions = DEFAULT_SETTINGS.application_questions.find((question) => question.id === "platforms").options) {
+  const allowedPlatforms = new Set(allowedPlatformOptions);
   return Boolean(answers.full_name && answers.discord_username && answers.time_zone && answers.agree_rules === true
     && Array.isArray(answers.platforms) && answers.platforms.length
     && answers.platforms.every((platform) => allowedPlatforms.has(platform))

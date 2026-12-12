@@ -84,7 +84,9 @@ router.post("/applications", requireRole("client"), async (req, res, next) => {
   try {
     if (!checkRateLimit(`setter-application:${req.setterActor.email}`)) return res.status(429).json({ ok: false, error: "Too many attempts. Please try again later." });
     const answers = cleanSetterAnswers(req.body?.answers);
-    if (!hasRequiredSetterApplicationAnswers(answers)) return res.status(400).json({ ok: false, error: "Please complete the required application fields, select at least one platform, list any other platform, and accept the rules." });
+    const settings = publicSetterSettings(await settingRows());
+    const platformOptions = settings.application_questions.find((question) => question.id === "platforms")?.options;
+    if (!hasRequiredSetterApplicationAnswers(answers, platformOptions)) return res.status(400).json({ ok: false, error: "Please complete the required application fields, select at least one platform, list any other platform, and accept the rules." });
     const db = getDatabase();
     const existing = await db`SELECT id FROM setter_applications WHERE LOWER(email) = LOWER(${req.setterActor.email}) OR LOWER(answers->>'discord_username') = LOWER(${answers.discord_username}) LIMIT 1`;
     if (existing.length) return res.status(409).json({ ok: false, error: "You already have a setter application." });
@@ -120,7 +122,7 @@ router.post("/admin/applications/:id/question", requireRole("admin", "staff"), a
   catch (error) { next(error); }
 });
 
-router.get("/admin/settings", requireRole("admin"), async (_req, res, next) => { try { await ensureSchema(); return res.json({ ok: true, settings: await settingRows() }); } catch (error) { next(error); } });
+router.get("/admin/settings", requireRole("admin"), async (_req, res, next) => { try { await ensureSchema(); const settings = await settingRows(); settings.application_questions = publicSetterSettings(settings).application_questions; return res.json({ ok: true, settings }); } catch (error) { next(error); } });
 router.put("/admin/settings", requireRole("admin"), async (req, res, next) => {
   try { await ensureSchema(); const settings = { ...DEFAULT_SETTINGS, ...(req.body?.settings || {}) }; const db = getDatabase(); for (const [key, value] of Object.entries(settings)) await db`INSERT INTO setter_settings (key, value, updated_by) VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${req.setterActor.email}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP`; await audit(req.setterActor.email, "edit_settings", "settings", null, { keys: Object.keys(settings) }); return res.json({ ok: true, settings: await settingRows() }); }
   catch (error) { next(error); }

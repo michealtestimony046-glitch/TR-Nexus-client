@@ -12,14 +12,13 @@ The ticket service (`tr-ticket-service`, the repository matching the requested D
 
 ## Enable/disable
 
-The program is enabled by default. To disable it, set both values to `false`:
+The program is enabled by default. The frontend reads its availability from `GET /api/setters/config`; it does not require a build-time Vite flag. To disable it, set the backend value to `false`:
 
 ```text
 SETTER_PROGRAM_ENABLED=false         # Render/backend opt-out
-VITE_SETTER_PROGRAM_ENABLED=false    # Vercel/frontend opt-out
 ```
 
-With the backend flag off, `/api/setters/*` returns 404. With the frontend flag off, `/setters` and `/admin/setters` redirect away and no setter navigation is rendered. Set both to `false` and redeploy to turn the program off without deleting data.
+With the backend flag off, `/api/setters/*` returns 404 and the frontend removes Setter navigation and redirects Setter routes away after reading the config endpoint. Re-enable or disable without rebuilding the frontend; the backend configuration change takes effect on its next process restart. Existing data is not deleted.
 
 ## Routes
 
@@ -27,7 +26,7 @@ With the backend flag off, `/api/setters/*` returns 404. With the frontend flag 
 - `GET /api/setters/config` — public pay/cap configuration.
 - `GET /api/setters/me` — authenticated applicant's own status only.
 - `POST /api/setters/applications` — one application per account/Discord username.
-- `/admin/setters` — additive admin shell for applications, active setters, read-only leads/check-ins/payouts, and settings.
+- The existing `/admin` OPS console includes a Setters tab using the same `tr_admin_session` / `x-admin-key` login; `/admin/setters` remains a direct route to the same Setter admin shell.
 - `GET/PUT /api/setters/admin/settings` — admin-only settings.
 - `POST /api/setters/admin/applications/:id/approve|decline|question` — review actions with audit entries.
 - `POST/DELETE /api/setters/admin/test-data` — admin-only test fixtures and deletion.
@@ -52,4 +51,4 @@ npm run build
 npm test
 ```
 
-The unit tests cover setter-code format, duplicate detection, settings defaults, wallet masking, and the closed-by-default feature flag. Existing checkout/Whop, ticket/Discord, streak, promo, referral, messaging, and project initialization code paths were left unchanged.
+The unit tests cover setter-code format, duplicate detection, settings defaults, wallet masking, the enabled-by-default behavior and explicit backend opt-out, shared OPS authorization for each Setter admin endpoint, staff restrictions, approval/audit side effects, and applicant data isolation. Existing checkout/Whop, ticket/Discord, streak, promo, referral, messaging, and project initialization code paths were left unchanged.

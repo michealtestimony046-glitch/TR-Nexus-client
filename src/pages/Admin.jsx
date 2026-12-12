@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { apiBase } from "../auth.js";
+import Setters from "./Setters.jsx";
 
 const ADMIN_KEY = "tr_admin_session";
 
@@ -550,6 +551,37 @@ export default function Admin() {
   const [activeTab,        setActiveTab       ] = useState("projects");
   const [search,           setSearch          ] = useState("");
   const [mobileMenu,       setMobileMenu      ] = useState(false);
+  const [setterEnabled,    setSetterEnabled   ] = useState(true);
+  const [setterConfigLoaded, setSetterConfigLoaded] = useState(false);
+  const [newSetterApplications, setNewSetterApplications] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`${apiBase}/api/setters/config`).then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (live) {
+        const isEnabled = response.ok && data.enabled === true;
+        setSetterEnabled(isEnabled);
+        setSetterConfigLoaded(true);
+        if (!isEnabled) setActiveTab((current) => current === "setters" ? "projects" : current);
+      }
+    }).catch((error) => { console.error("[Admin] Setter config request failed:", error); if (live) setSetterConfigLoaded(true); });
+    return () => { live = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!adminPw || !setterEnabled || !setterConfigLoaded) return;
+    let live = true;
+    const loadSetterCount = () => fetch(`${apiBase}/api/setters/admin/applications`, { headers: { "x-admin-key": adminPw } })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (live && response.ok && data.ok) setNewSetterApplications((data.applications || []).filter((application) => application.status === "applied").length);
+      })
+      .catch((error) => console.error("[Admin] Setter application count request failed:", error));
+    loadSetterCount();
+    const interval = setInterval(loadSetterCount, 30000);
+    return () => { live = false; clearInterval(interval); };
+  }, [adminPw, setterEnabled, setterConfigLoaded]);
 
   async function loadProjects(pw) {
     setLoading(true);
@@ -666,13 +698,15 @@ export default function Admin() {
   const TABS = [
     { id: "projects", label: "Projects", count: counts.all },
     { id: "messages", label: "Messages", count: null },
+    ...(setterConfigLoaded && setterEnabled ? [{ id: "setters", label: "Setters", count: newSetterApplications }] : []),
   ];
 
   return (
-    <section style={{ minHeight: "100vh", background: "#050505" }}>
+    <section className="ops-admin-root" style={{ minHeight: "100vh", background: "#050505" }}>
+      <style>{`.ops-admin-root{padding-bottom:calc(var(--bottom-nav-h,64px) + var(--safe-bottom,0px) + 12px)}.ops-admin-header{min-width:0}.ops-admin-brand{margin-right:20px}.ops-admin-tabs{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#38bdf855 transparent}.ops-admin-tabs::-webkit-scrollbar{height:3px}.ops-admin-tabs::-webkit-scrollbar-thumb{background:#38bdf855;border-radius:4px}.ops-admin-tab{white-space:nowrap}@media(max-width:480px){.ops-admin-header{padding:0 6px!important}.ops-admin-brand{margin-right:8px!important}.ops-admin-tabs{gap:0}.ops-admin-tab{padding:14px 9px!important;font-size:11px!important}.ops-admin-actions{gap:3px!important}.ops-admin-actions button{padding:5px 7px!important}.ops-admin-content{padding:12px 10px!important}}`}</style>
 
       {/* ── Top bar ── */}
-      <div style={{
+      <div className="ops-admin-header" style={{
         position: "sticky", top: 0, zIndex: 100,
         background: "rgba(8,8,8,0.97)",
         backdropFilter: "blur(12px)",
@@ -681,7 +715,7 @@ export default function Admin() {
         display: "flex", alignItems: "center", gap: 0,
       }}>
         {/* Logo */}
-        <div style={{
+        <div className="ops-admin-brand" style={{
           display: "flex", alignItems: "center", gap: 8,
           padding: "13px 0", marginRight: 20, flexShrink: 0,
         }}>
@@ -700,9 +734,9 @@ export default function Admin() {
         </div>
 
         {/* Tab bar */}
-        <div style={{ display: "flex", flex: 1 }}>
+        <div className="ops-admin-tabs">
           {TABS.map(tab => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
+            <button className="ops-admin-tab" key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
               padding: "14px 14px",
               background: "transparent", border: "none",
               borderBottom: activeTab === tab.id ? "2px solid #38bdf8" : "2px solid transparent",
@@ -726,7 +760,7 @@ export default function Admin() {
         </div>
 
         {/* Right actions */}
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+        <div className="ops-admin-actions" style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
           {counts["pending-payments"] > 0 && (
             <div style={{
               fontSize: 10, color: "#38bdf8", background: "#38bdf811",
@@ -752,7 +786,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <div style={{ padding: "16px", maxWidth: 1200, margin: "0 auto" }}>
+      <div className="ops-admin-content" style={{ padding: "16px", maxWidth: 1200, margin: "0 auto" }}>
 
         {/* ── PROJECTS TAB ── */}
         {activeTab === "projects" && (
@@ -1105,6 +1139,10 @@ export default function Admin() {
         {/* ── MESSAGES TAB ── */}
         {activeTab === "messages" && (
           <MessagesPanel projects={projects} adminPw={adminPw} />
+        )}
+
+        {activeTab === "setters" && setterEnabled && (
+          <Setters admin onApplicationCount={setNewSetterApplications} />
         )}
 
       </div>
