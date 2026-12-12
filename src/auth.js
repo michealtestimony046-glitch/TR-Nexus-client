@@ -3,9 +3,13 @@ import { normalizeReferralCode } from "./referral-code.js";
 const SESSION_KEY = "tr_session";
 
 // Base URL for all API calls.
-// On Vercel (split deploy): set VITE_API_URL=https://your-render-app.onrender.com
-// On same-origin (Replit / Render serving frontend): leave empty — relative paths work.
-export const apiBase = import.meta.env.VITE_API_URL || "";
+// VITE_API_URL remains the preferred deployment override. The production portal
+// fallback prevents a missing Vercel variable from silently sending auth calls
+// to the SPA host instead of the Render API. Local/same-origin development keeps
+// using relative paths.
+const PRODUCTION_API_URL = "https://tr-agency-api.onrender.com";
+const isProductionPortal = typeof window !== "undefined" && window.location.hostname === "portal.trlabs.tech";
+export const apiBase = import.meta.env.VITE_API_URL || (isProductionPortal ? PRODUCTION_API_URL : "");
 
 export function getSession() {
   try {
