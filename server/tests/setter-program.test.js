@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_SETTINGS, duplicateFlags, generateSetterCode, isValidSetterCode, maskWallet, publicSetterSettings, SETTER_PROGRAM_ENABLED } from "../setter-program.js";
+import { DEFAULT_SETTINGS, duplicateFlags, generateSetterCode, isValidSetterCode, maskWallet, publicSetterSettings, cleanSetterAnswers, hasRequiredSetterApplicationAnswers, SETTER_PROGRAM_ENABLED } from "../setter-program.js";
 
 test("setter codes use the required format and initials", () => {
   assert.equal(generateSetterCode("Ada Lovelace", 7), "S007-AL");
@@ -37,7 +37,26 @@ test("public setter config always includes application questions and timezone op
   assert.deepEqual(fallback.time_zones, DEFAULT_SETTINGS.time_zones);
 
   const configuredQuestions = [{ id: "custom", label: "Custom question", type: "text", required: true }];
-  assert.deepEqual(publicSetterSettings({ application_questions: configuredQuestions }).application_questions, configuredQuestions);
+  const configuredResult = publicSetterSettings({ application_questions: configuredQuestions }).application_questions;
+  assert.deepEqual(configuredResult[0], configuredQuestions[0]);
+  assert.equal(configuredResult.some((question) => question.id === "platforms"), true);
+  assert.equal(configuredResult.some((question) => question.id === "other_platforms"), true);
+});
+
+test("legacy platform config is upgraded and application answers require a platform selection", () => {
+  const oldQuestions = [{ id: "platforms_account_age", label: "Platforms and account age", type: "textarea", required: true }];
+  const upgradedQuestions = publicSetterSettings({ application_questions: oldQuestions }).application_questions;
+  const platformQuestion = upgradedQuestions.find((question) => question.id === "platforms");
+  assert.deepEqual(platformQuestion.options, ["X (formerly Twitter)", "Discord", "Facebook", "Other"]);
+  assert.equal(upgradedQuestions.some((question) => question.id === "other_platforms"), true);
+
+  const answers = cleanSetterAnswers({ full_name: " Ada ", discord_username: "ada#1", time_zone: "UTC", agree_rules: true, platforms: [" Discord ", "Other", ""], other_platforms: " Mastodon " });
+  assert.deepEqual(answers.platforms, ["Discord", "Other"]);
+  assert.equal(answers.other_platforms, "Mastodon");
+  assert.equal(hasRequiredSetterApplicationAnswers(answers), true);
+  assert.equal(hasRequiredSetterApplicationAnswers({ ...answers, platforms: [] }), false);
+  assert.equal(hasRequiredSetterApplicationAnswers({ ...answers, platforms: ["Unknown platform"] }), false);
+  assert.equal(hasRequiredSetterApplicationAnswers({ ...answers, other_platforms: " " }), false);
 });
 
 test("setter program is enabled unless explicitly disabled", () => {

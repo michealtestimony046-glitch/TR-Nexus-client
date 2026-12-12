@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   SETTER_PROGRAM_ENABLED, DEFAULT_SETTINGS, SETTER_SCHEMA_SQL,
   isValidSetterCode, generateSetterCode, maskWallet, duplicateFlags, auditEntry, publicSetterSettings,
+  cleanSetterAnswers, hasRequiredSetterApplicationAnswers,
 } from "../setter-program.js";
 import { getDatabase, validateSession, checkRateLimit } from "../store.js";
 
@@ -58,15 +59,6 @@ async function audit(actor, action, entity, entityId, details = {}) {
   await getDatabase()`INSERT INTO setter_audit_log (actor_email, action, entity, entity_id, details) VALUES (${actor}, ${action}, ${entity}, ${entityId || null}, ${JSON.stringify(details)}::jsonb)`;
 }
 
-function cleanAnswers(input) {
-  const answers = {};
-  for (const [key, value] of Object.entries(input || {})) {
-    if (typeof value === "string") answers[key] = value.trim().slice(0, 4000);
-    else if (typeof value === "boolean") answers[key] = value;
-  }
-  return answers;
-}
-
 router.use(featureGate);
 
 router.get("/config", async (_req, res, next) => {
@@ -87,8 +79,8 @@ router.get("/me", requireRole("admin", "staff", "setter", "client"), async (req,
 router.post("/applications", requireRole("client"), async (req, res, next) => {
   try {
     if (!checkRateLimit(`setter-application:${req.setterActor.email}`)) return res.status(429).json({ ok: false, error: "Too many attempts. Please try again later." });
-    const answers = cleanAnswers(req.body?.answers);
-    if (!answers.full_name || !answers.discord_username || !answers.time_zone || answers.agree_rules !== true) return res.status(400).json({ ok: false, error: "Please complete the required application fields and accept the rules." });
+    const answers = cleanSetterAnswers(req.body?.answers);
+    if (!hasRequiredSetterApplicationAnswers(answers)) return res.status(400).json({ ok: false, error: "Please complete the required application fields, select at least one platform, list any other platform, and accept the rules." });
     const db = getDatabase();
     const existing = await db`SELECT id FROM setter_applications WHERE LOWER(email) = LOWER(${req.setterActor.email}) OR LOWER(answers->>'discord_username') = LOWER(${answers.discord_username}) LIMIT 1`;
     if (existing.length) return res.status(409).json({ ok: false, error: "You already have a setter application." });

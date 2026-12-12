@@ -12,7 +12,9 @@ export const DEFAULT_SETTINGS = {
   application_questions: [
     { id: "full_name", label: "Full name", type: "text", required: true },
     { id: "discord_username", label: "Discord username", type: "text", required: true },
-    { id: "platforms_account_age", label: "Platforms you will use and account age", type: "textarea", required: true },
+    { id: "platforms", label: "Which platforms will you use? Select all that apply", type: "multiselect", required: true, options: ["X (formerly Twitter)", "Discord", "Facebook", "Other"] },
+    { id: "other_platforms", label: "Please list the other platform(s)", type: "textarea", required: true, showWhen: { field: "platforms", includes: "Other" } },
+    { id: "platforms_account_age", label: "How old are your accounts on these platforms?", type: "textarea", required: true },
     { id: "outreach_experience", label: "Tell us about your outreach experience", type: "textarea", required: true },
     { id: "time_zone", label: "Time zone", type: "select", required: true },
     { id: "why_join", label: "Why do you want to join?", type: "textarea", required: true },
@@ -31,14 +33,47 @@ export const DEFAULT_SETTINGS = {
 };
 
 export function publicSetterSettings(settings = {}) {
+  const configuredQuestions = Array.isArray(settings.application_questions) && settings.application_questions.length
+    ? settings.application_questions
+    : DEFAULT_SETTINGS.application_questions;
+  const platformQuestion = DEFAULT_SETTINGS.application_questions.find((question) => question.id === "platforms");
+  const otherPlatformsQuestion = DEFAULT_SETTINGS.application_questions.find((question) => question.id === "other_platforms");
+  const applicationQuestions = [...configuredQuestions];
+  const platformIndex = applicationQuestions.findIndex((question) => question.id === "platforms");
+  if (platformIndex < 0) {
+    const legacyIndex = applicationQuestions.findIndex((question) => question.id === "platforms_account_age");
+    if (legacyIndex >= 0) applicationQuestions.splice(legacyIndex, 1, platformQuestion, otherPlatformsQuestion, applicationQuestions[legacyIndex]);
+    else {
+      const discordIndex = applicationQuestions.findIndex((question) => question.id === "discord_username");
+      applicationQuestions.splice(discordIndex < 0 ? applicationQuestions.length : discordIndex + 1, 0, platformQuestion, otherPlatformsQuestion);
+    }
+  } else if (!applicationQuestions.some((question) => question.id === "other_platforms")) {
+    applicationQuestions.splice(platformIndex + 1, 0, otherPlatformsQuestion);
+  }
   return {
     pay_per_qualified_lead: settings.pay_per_qualified_lead ?? DEFAULT_SETTINGS.pay_per_qualified_lead,
     weekly_lead_cap: settings.weekly_lead_cap ?? DEFAULT_SETTINGS.weekly_lead_cap,
     time_zones: Array.isArray(settings.time_zones) && settings.time_zones.length ? settings.time_zones : DEFAULT_SETTINGS.time_zones,
-    application_questions: Array.isArray(settings.application_questions) && settings.application_questions.length
-      ? settings.application_questions
-      : DEFAULT_SETTINGS.application_questions,
+    application_questions: applicationQuestions,
   };
+}
+
+export function cleanSetterAnswers(input) {
+  const answers = {};
+  for (const [key, value] of Object.entries(input || {})) {
+    if (typeof value === "string") answers[key] = value.trim().slice(0, 4000);
+    else if (typeof value === "boolean") answers[key] = value;
+    else if (Array.isArray(value) && value.every((item) => typeof item === "string")) answers[key] = value.map((item) => item.trim().slice(0, 120)).filter(Boolean).slice(0, 20);
+  }
+  return answers;
+}
+
+export function hasRequiredSetterApplicationAnswers(answers = {}) {
+  const allowedPlatforms = new Set(["X (formerly Twitter)", "Discord", "Facebook", "Other"]);
+  return Boolean(answers.full_name && answers.discord_username && answers.time_zone && answers.agree_rules === true
+    && Array.isArray(answers.platforms) && answers.platforms.length
+    && answers.platforms.every((platform) => allowedPlatforms.has(platform))
+    && (!answers.platforms.includes("Other") || String(answers.other_platforms || "").trim()));
 }
 
 export function isValidSetterCode(code) {
