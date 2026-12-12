@@ -14,6 +14,13 @@ const router = Router();
 const ADMIN_PASSWORD = dependencies.adminPassword ?? (process.env.ADMIN_PASSWORD || "Tragency001$");
 let schemaPromise;
 
+function fail(req, res, status, code, error) {
+  const route = `/api/setters${req.path}`;
+  const reason = String(error || "Request failed.").replace(/[\r\n]+/g, " ").replace(/\b(password|token|authorization|x-admin-key)\b\s*[:=]\s*[^\s,;]+/ig, "$1=[redacted]").slice(0, 240);
+  console.warn("[setters:request_failed]", { route, status, code, reason });
+  return res.status(status).json({ ok: false, error: reason, code, status });
+}
+
 async function ensureSchema() {
   if (!schemaPromise) schemaPromise = (async () => {
     const db = getDatabase();
@@ -28,7 +35,7 @@ function token(req) {
 }
 
 function featureGate(_req, res, next) {
-  if (!SETTER_PROGRAM_ENABLED) return res.status(404).json({ ok: false, error: "Not found." });
+  if (!SETTER_PROGRAM_ENABLED) return fail(_req, res, 404, "SETTER_PROGRAM_DISABLED", "Setter Program is disabled.");
   next();
 }
 
@@ -45,7 +52,13 @@ function requireRole(...roles) {
   return async (req, res, next) => {
     try {
       const actor = await roleFor(req);
-      if (!actor || !roles.includes(actor.role)) return res.status(actor ? 403 : 401).json({ ok: false, error: "Unauthorized." });
+      if (!actor || !roles.includes(actor.role)) {
+        const status = actor ? 403 : 401;
+        const adminRoute = req.path.startsWith("/admin/");
+        const message = actor ? "Your account cannot perform this action." : adminRoute ? "Admin login required." : "Login required.";
+        const code = actor ? "ROLE_FORBIDDEN" : adminRoute ? "ADMIN_LOGIN_REQUIRED" : "LOGIN_REQUIRED";
+        return fail(req, res, status, code, message);
+      }
       req.setterActor = actor;
       next();
     } catch (error) { next(error); }
@@ -82,14 +95,14 @@ router.get("/me", requireRole("admin", "staff", "setter", "client"), async (req,
 
 router.post("/applications", requireRole("client"), async (req, res, next) => {
   try {
-    if (!checkRateLimit(`setter-application:${req.setterActor.email}`)) return res.status(429).json({ ok: false, error: "Too many attempts. Please try again later." });
+    if (!checkRateLimit(`setter-application:${req.setterActor.email}`)) return fail(req, res, 429, "RATE_LIMITED", "Too many attempts. Please try again later.");
     const answers = cleanSetterAnswers(req.body?.answers);
     const settings = publicSetterSettings(await settingRows());
     const platformOptions = settings.application_questions.find((question) => question.id === "platforms")?.options;
-    if (!hasRequiredSetterApplicationAnswers(answers, platformOptions)) return res.status(400).json({ ok: false, error: "Please complete the required application fields, select at least one platform, list any other platform, and accept the rules." });
+    if (!hasRequiredSetterApplicationAnswers(answers, platformOptions)) return fail(req, res, 400, "APPLICATION_FIELDS_REQUIRED", "Please complete the required application fields, select at least one platform, list any other platform, and accept the rules.");
     const db = getDatabase();
     const existing = await db`SELECT id FROM setter_applications WHERE LOWER(email) = LOWER(${req.setterActor.email}) OR LOWER(answers->>'discord_username') = LOWER(${answers.discord_username}) LIMIT 1`;
-    if (existing.length) return res.status(409).json({ ok: false, error: "You already have a setter application." });
+    if (existing.length) return fail(req, res, 409, "APPLICATION_EXISTS", "You already have a setter application.");
     const rows = await db`INSERT INTO setter_applications (user_id, email, answers) VALUES (${req.setterActor.email}, ${req.setterActor.email}, ${JSON.stringify(answers)}::jsonb) RETURNING *`;
     await audit(req.setterActor.email, "apply", "application", rows[0].id);
     return res.status(201).json({ ok: true, application: rows[0] });
@@ -97,15 +110,15 @@ router.post("/applications", requireRole("client"), async (req, res, next) => {
 });
 
 router.get("/admin/applications", requireRole("admin", "staff"), async (req, res, next) => {
-  try { const db = getDatabase(); const status = String(req.query.status || "all"); const search = String(req.query.search || "").trim(); const rows = await db`SELECT a.*, COALESCE(account.name, a.answers->>'full_name') AS account_name FROM setter_applications a LEFT JOIN accounts account ON LOWER(account.email) = LOWER(a.email) WHERE (${status} = 'all' OR a.status = ${status}) AND (${search} = '' OR LOWER(a.email) LIKE LOWER(${`%${search}%`}) OR LOWER(a.answers->>'full_name') LIKE LOWER(${`%${search}%`}) OR LOWER(a.answers->>'discord_username') LIKE LOWER(${`%${search}%`})}) ORDER BY a.applied_at DESC`; const flags = rows.map((row) => ({ ...row, duplicate_flags: duplicateFlags({ email: row.email, answers: row.answers }, rows.filter((candidate) => candidate.id !== row.id)) })); return res.json({ ok: true, applications: flags }); }
+  try { const db = getDatabase(); const status = String(req.query.status || "all"); const search = String(req.query.search || "").trim(); const rows = await db`SELECT a.*, COALESCE(account.name, a.answers->>'full_name') AS account_name FROM setter_applications a LEFT JOIN accounts account ON LOWER(account.email) = LOWER(a.email) WHERE (${status} = 'all' OR a.status = ${status}) AND (${search} = '' OR LOWER(a.email) LIKE LOWER(${`%${search}%`}) OR LOWER(a.answers->>'full_name') LIKE LOWER(${`%${search}%`}) OR LOWER(a.answers->>'discord_username') LIKE LOWER(${`%${search}%`})) ORDER BY a.applied_at DESC`; const flags = rows.map((row) => ({ ...row, duplicate_flags: duplicateFlags({ email: row.email, answers: row.answers }, rows.filter((candidate) => candidate.id !== row.id)) })); return res.json({ ok: true, applications: flags }); }
   catch (error) { next(error); }
 });
 
 router.post("/admin/applications/:id/approve", requireRole("admin"), async (req, res, next) => {
   try {
-    const db = getDatabase(); const found = await db`SELECT * FROM setter_applications WHERE id = ${req.params.id} LIMIT 1`; const application = found[0]; if (!application) return res.status(404).json({ ok: false, error: "Application not found." }); if (application.status === "approved") return res.status(409).json({ ok: false, error: "Application is already approved." });
-    const settings = await settingRows(); const base = Number((await db`SELECT COALESCE(MAX(CAST(SUBSTRING(setter_code FROM 2 FOR 4) AS INTEGER)), 0) + 1 AS next_number FROM setters`)[0]?.next_number || 1); let code = String(req.body?.setter_code || generateSetterCode(application.answers?.full_name, base)).toUpperCase(); if (!isValidSetterCode(code)) return res.status(400).json({ ok: false, error: "Setter code must match S123-AB." });
-    const collision = await db`SELECT id FROM setters WHERE setter_code = ${code} LIMIT 1`; if (collision.length) return res.status(409).json({ ok: false, error: "Setter code already exists." });
+    const db = getDatabase(); const found = await db`SELECT * FROM setter_applications WHERE id = ${req.params.id} LIMIT 1`; const application = found[0]; if (!application) return fail(req, res, 404, "APPLICATION_NOT_FOUND", "Application not found."); if (application.status === "approved") return fail(req, res, 409, "APPLICATION_ALREADY_APPROVED", "Application is already approved.");
+    const settings = await settingRows(); const base = Number((await db`SELECT COALESCE(MAX(CAST(SUBSTRING(setter_code FROM 2 FOR 4) AS INTEGER)), 0) + 1 AS next_number FROM setters`)[0]?.next_number || 1); let code = String(req.body?.setter_code || generateSetterCode(application.answers?.full_name, base)).toUpperCase(); if (!isValidSetterCode(code)) return fail(req, res, 400, "SETTER_CODE_INVALID", "Setter code must match S123-AB.");
+    const collision = await db`SELECT id FROM setters WHERE setter_code = ${code} LIMIT 1`; if (collision.length) return fail(req, res, 409, "SETTER_CODE_EXISTS", "Setter code already exists.");
     const inserted = await db`INSERT INTO setters (user_id, setter_code, full_name, discord_username, time_zone, status, applied_at, approved_at, notes, is_test) VALUES (${application.email}, ${code}, ${application.answers?.full_name || application.email}, ${application.answers?.discord_username || ""}, ${application.answers?.time_zone || "UTC"}, 'Approved', ${application.applied_at}, CURRENT_TIMESTAMP, ${req.body?.notes || null}, ${Boolean(application.is_test)}) RETURNING id, setter_code, full_name, discord_username, time_zone, status, applied_at, approved_at, notes`;
     await db`UPDATE setter_applications SET status = 'approved', reviewed_by = ${req.setterActor.email}, reviewed_at = CURRENT_TIMESTAMP WHERE id = ${application.id}`; await audit(req.setterActor.email, "approve", "application", application.id, { setter_id: inserted[0].id, code });
     const template = settings.message_templates?.approval || DEFAULT_SETTINGS.message_templates.approval; const message = template.replaceAll("{{name}}", inserted[0].full_name).replaceAll("{{code}}", code).replaceAll("{{referral_link}}", `https://portal.trlabs.tech/services?ref=${code}`).replaceAll("{{log_link}}", "https://portal.trlabs.tech/setters").replaceAll("{{checkin_link}}", "https://portal.trlabs.tech/setters").replaceAll("{{invite_link}}", ""); return res.json({ ok: true, setter: inserted[0], message });
@@ -113,12 +126,12 @@ router.post("/admin/applications/:id/approve", requireRole("admin"), async (req,
 });
 
 router.post("/admin/applications/:id/decline", requireRole("admin"), async (req, res, next) => {
-  try { const db = getDatabase(); const reason = String(req.body?.reason || "").trim().slice(0, 1000); const rows = await db`UPDATE setter_applications SET status = 'declined', reviewed_by = ${req.setterActor.email}, reviewed_at = CURRENT_TIMESTAMP, decline_reason = ${reason || null}, admin_message = ${reason || null} WHERE id = ${req.params.id} RETURNING id`; if (!rows.length) return res.status(404).json({ ok: false, error: "Application not found." }); await audit(req.setterActor.email, "decline", "application", req.params.id, { reason }); return res.json({ ok: true }); }
+  try { const db = getDatabase(); const reason = String(req.body?.reason || "").trim().slice(0, 1000); const rows = await db`UPDATE setter_applications SET status = 'declined', reviewed_by = ${req.setterActor.email}, reviewed_at = CURRENT_TIMESTAMP, decline_reason = ${reason || null}, admin_message = ${reason || null} WHERE id = ${req.params.id} RETURNING id`; if (!rows.length) return fail(req, res, 404, "APPLICATION_NOT_FOUND", "Application not found."); await audit(req.setterActor.email, "decline", "application", req.params.id, { reason }); return res.json({ ok: true }); }
   catch (error) { next(error); }
 });
 
 router.post("/admin/applications/:id/question", requireRole("admin", "staff"), async (req, res, next) => {
-  try { const note = String(req.body?.message || "").trim().slice(0, 1000); if (!note) return res.status(400).json({ ok: false, error: "Message is required." }); const rows = await getDatabase()`UPDATE setter_applications SET admin_message = ${note} WHERE id = ${req.params.id} RETURNING id`; if (!rows.length) return res.status(404).json({ ok: false, error: "Application not found." }); await audit(req.setterActor.email, "ask_question", "application", req.params.id); return res.json({ ok: true }); }
+  try { const note = String(req.body?.message || "").trim().slice(0, 1000); if (!note) return fail(req, res, 400, "QUESTION_REQUIRED", "Message is required."); const rows = await getDatabase()`UPDATE setter_applications SET admin_message = ${note} WHERE id = ${req.params.id} RETURNING id`; if (!rows.length) return fail(req, res, 404, "APPLICATION_NOT_FOUND", "Application not found."); await audit(req.setterActor.email, "ask_question", "application", req.params.id); return res.json({ ok: true }); }
   catch (error) { next(error); }
 });
 
@@ -136,6 +149,15 @@ router.get("/admin/setters", requireRole("admin", "staff"), async (req, res, nex
 
 router.post("/admin/test-data/seed", requireRole("admin"), async (req, res, next) => { try { const db = getDatabase(); const email = `setter-test-${Date.now()}@example.test`; const application = await db`INSERT INTO setter_applications (user_id, email, answers, is_test) VALUES (${email}, ${email}, ${JSON.stringify({ full_name: "Test Setter", discord_username: `test-setter-${Date.now()}`, time_zone: "UTC", agree_rules: true })}::jsonb, true) RETURNING id`; await audit(req.setterActor.email, "seed_test_data", "application", application[0].id); return res.json({ ok: true, application_id: application[0].id }); } catch (error) { next(error); } });
 router.delete("/admin/test-data", requireRole("admin"), async (req, res, next) => { try { const db = getDatabase(); const result = await db`DELETE FROM setter_applications WHERE is_test = true`; await db`DELETE FROM setters WHERE is_test = true`; await db`DELETE FROM setter_leads WHERE is_test = true`; await db`DELETE FROM setter_checkins WHERE is_test = true`; await db`DELETE FROM setter_earnings_ledger WHERE is_test = true`; await db`DELETE FROM setter_payouts WHERE is_test = true`; await audit(req.setterActor.email, "delete_test_data", "test_data", null); return res.json({ ok: true, deleted: result.count ?? null }); } catch (error) { next(error); } });
+
+router.use((error, req, res, _next) => {
+  const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
+  const code = status >= 500 ? "SETTER_REQUEST_FAILED" : `HTTP_${status}`;
+  const rawReason = String(error?.message || "Request failed.").replace(/[\r\n]+/g, " ").replace(/\b(password|token|authorization|x-admin-key)\b\s*[:=]\s*[^\s,;]+/ig, "$1=[redacted]").slice(0, 240);
+  console.error("[setters:request_failed]", { route: `/api/setters${req.path}`, status, code, reason: rawReason });
+  if (res.headersSent) return;
+  return res.status(status).json({ ok: false, error: status >= 500 ? "Setter request failed." : rawReason, code, status });
+});
 
 return router;
 }

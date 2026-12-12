@@ -32,13 +32,13 @@ function createTestDatabase(calls = []) {
   return database;
 }
 
-async function createTestServer() {
+async function createTestServer(options = {}) {
   const app = express();
   const databaseCalls = [];
   app.use(express.json());
   app.use("/api/setters", createSetterRouter({
     adminPassword: OPS_ADMIN_KEY,
-    getDatabase: () => createTestDatabase(databaseCalls),
+    getDatabase: options.getDatabase || (() => createTestDatabase(databaseCalls)),
     validateSession: async (token) => {
       const emails = { "staff-session": "staff@example.test", "owner-session": application.email, "other-session": "other@example.test" };
       return emails[token] ? { email: emails[token] } : null;
@@ -87,6 +87,10 @@ test("every Setter admin endpoint accepts the shared OPS x-admin-key and denies 
 
     const unauthorized = await request(baseUrl, endpoint);
     assert.equal(unauthorized.status, 401, `${method} ${path} should require the shared OPS key`);
+    const unauthorizedBody = await unauthorized.json();
+    assert.equal(unauthorizedBody.status, 401);
+    assert.equal(unauthorizedBody.code, "ADMIN_LOGIN_REQUIRED");
+    assert.equal(unauthorizedBody.error, "Admin login required.");
 
     const invalidKey = await request(baseUrl, endpoint, { "x-admin-key": "incorrect-key" });
     assert.equal(invalidKey.status, 401, `${method} ${path} should reject an incorrect admin key`);
@@ -122,4 +126,26 @@ test("a setter can only read their own application and setter record", async (t)
   const other = await fetch(`${baseUrl}/me`, { headers: { authorization: "Bearer other-session" } }).then((response) => response.json());
   assert.equal(other.application, null);
   assert.equal(other.setter, null);
+});
+
+test("Setter list failures return their status/code and log a sanitized route reason", async (t) => {
+  const { server, baseUrl } = await createTestServer({ getDatabase: () => async () => { throw new Error("database unavailable; x-admin-key=secret-value"); } });
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const originalError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args);
+  try {
+    const response = await request(baseUrl, ["GET", "/admin/applications"], { "x-admin-key": OPS_ADMIN_KEY });
+    const body = await response.json();
+    assert.equal(response.status, 500);
+    assert.equal(body.status, 500);
+    assert.equal(body.code, "SETTER_REQUEST_FAILED");
+    assert.equal(body.error, "Setter request failed.");
+  } finally {
+    console.error = originalError;
+  }
+  const diagnostic = JSON.stringify(logged);
+  assert.match(diagnostic, /\/api\/setters\/admin\/applications/);
+  assert.match(diagnostic, /database unavailable/);
+  assert.doesNotMatch(diagnostic, /secret-value/);
 });

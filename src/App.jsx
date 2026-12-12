@@ -28,6 +28,9 @@ class ErrorBoundary extends React.Component {
   static getDerivedStateFromError(error) {
     return { error };
   }
+  componentDidCatch(error, info) {
+    console.error("[AppErrorBoundary] route render failed", { reason: error?.message || "unknown", componentStack: info?.componentStack || "" });
+  }
   render() {
     if (this.state.error) {
       return (
