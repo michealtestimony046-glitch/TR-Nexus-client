@@ -30,6 +30,17 @@ export const DEFAULT_SETTINGS = {
   training_required_before_logging: false,
 };
 
+export function publicSetterSettings(settings = {}) {
+  return {
+    pay_per_qualified_lead: settings.pay_per_qualified_lead ?? DEFAULT_SETTINGS.pay_per_qualified_lead,
+    weekly_lead_cap: settings.weekly_lead_cap ?? DEFAULT_SETTINGS.weekly_lead_cap,
+    time_zones: Array.isArray(settings.time_zones) && settings.time_zones.length ? settings.time_zones : DEFAULT_SETTINGS.time_zones,
+    application_questions: Array.isArray(settings.application_questions) && settings.application_questions.length
+      ? settings.application_questions
+      : DEFAULT_SETTINGS.application_questions,
+  };
+}
+
 export function isValidSetterCode(code) {
   return /^S\d{3,4}-[A-Z]{2,4}$/.test(String(code || ""));
 }

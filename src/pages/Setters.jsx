@@ -6,7 +6,15 @@ import "../setter-program.css";
 
 const enabled = import.meta.env.VITE_SETTER_PROGRAM_ENABLED !== "false";
 const tabs = ["Applications", "Active setters", "Leads", "Check-ins", "Payouts", "Settings"];
-const defaultSettings = { pay_per_qualified_lead: 5, weekly_lead_cap: 10, payout_minimum: 15, checkin_pause_days: 3, time_zones: ["UTC"], application_questions: [], stage_names: [], message_templates: {}, discord_ids: {}, invite_expiry_hours: 72, invite_max_uses: 1, training_required_before_logging: false };
+const defaultSettings = { pay_per_qualified_lead: 5, weekly_lead_cap: 10, payout_minimum: 15, checkin_pause_days: 3, time_zones: ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Australia/Sydney"], application_questions: [
+  { id: "full_name", label: "Full name", type: "text", required: true },
+  { id: "discord_username", label: "Discord username", type: "text", required: true },
+  { id: "platforms_account_age", label: "Platforms you will use and account age", type: "textarea", required: true },
+  { id: "outreach_experience", label: "Tell us about your outreach experience", type: "textarea", required: true },
+  { id: "time_zone", label: "Time zone", type: "select", required: true },
+  { id: "why_join", label: "Why do you want to join?", type: "textarea", required: true },
+  { id: "agree_rules", label: "I agree to the setter rules", type: "checkbox", required: true },
+], stage_names: [], message_templates: {}, discord_ids: {}, invite_expiry_hours: 72, invite_max_uses: 1, training_required_before_logging: false };
 
 function api(path, options = {}) {
   const session = getSession();

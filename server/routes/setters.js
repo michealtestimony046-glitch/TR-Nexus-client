@@ -1,7 +1,7 @@
 import { Router } from "express";
 import {
   SETTER_PROGRAM_ENABLED, DEFAULT_SETTINGS, SETTER_SCHEMA_SQL,
-  isValidSetterCode, generateSetterCode, maskWallet, duplicateFlags, auditEntry,
+  isValidSetterCode, generateSetterCode, maskWallet, duplicateFlags, auditEntry, publicSetterSettings,
 } from "../setter-program.js";
 import { getDatabase, validateSession, checkRateLimit } from "../store.js";
 
@@ -70,7 +70,7 @@ function cleanAnswers(input) {
 router.use(featureGate);
 
 router.get("/config", async (_req, res, next) => {
-  try { await ensureSchema(); const settings = await settingRows(); return res.json({ ok: true, enabled: true, settings: { pay_per_qualified_lead: settings.pay_per_qualified_lead, weekly_lead_cap: settings.weekly_lead_cap, time_zones: settings.time_zones } }); }
+  try { await ensureSchema(); const settings = await settingRows(); return res.json({ ok: true, enabled: true, settings: publicSetterSettings(settings) }); }
   catch (error) { next(error); }
 });
 
