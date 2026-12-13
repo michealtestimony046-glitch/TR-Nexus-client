@@ -16,6 +16,14 @@ function createTestDatabase(calls = []) {
   async function database(strings, ...values) {
     const sql = strings.join(" ");
     calls.push({ sql, values });
+    if (sql.includes("INSERT INTO setter_onboarding_locks")) return [{ lock_token: values[2] }];
+    if (sql.includes("FROM setter_settings")) return [
+      { key: "discord_ids", value: { setter_role: "22345678901234567", setter_category: "52345678901234567", invite_channel: "62345678901234567", guide_channel: "72345678901234567", checkin_channel: "82345678901234567" } },
+      { key: "invite_expiry_days", value: 7 }, { key: "invite_max_uses", value: 1 },
+      { key: "training_link", value: "https://portal.trlabs.tech/setters" },
+      { key: "channel_name_pattern", value: "setter-{username}" },
+    ];
+    if (sql.includes("FROM setters WHERE id =")) return [{ id: 5, user_id: application.email, setter_code: "S001-TA", full_name: "Test Applicant", discord_username: "test_user", discord_id: "12345678901234567", status: "Approved", invite_url: null, private_channel_id: null }];
     if (sql.includes("FROM setter_applications WHERE id =")) return [application];
     if (sql.includes("FROM setter_applications WHERE LOWER(email)")) return values[0] === application.email ? [application] : [];
     if (sql.includes("FROM setters WHERE LOWER(user_id)")) return values[0] === application.email ? [{ id: 5, setter_code: "S001-TA", full_name: "Test Applicant", status: "Approved" }] : [];
@@ -39,6 +47,15 @@ async function createTestServer(options = {}) {
   app.use("/api/setters", createSetterRouter({
     adminPassword: OPS_ADMIN_KEY,
     getDatabase: options.getDatabase || (() => createTestDatabase(databaseCalls)),
+    ticketServiceUrl: "https://ticket-service.test",
+    internalSecret: "ticket-service-test-secret",
+    fetch: async (url) => {
+      const pathname = new URL(url).pathname;
+      const body = pathname.endsWith("/invite") ? { ok: true, url: "https://discord.gg/test-invite" }
+        : pathname.endsWith("/verify") ? { ok: true, status: "member", roleAdded: true }
+          : { ok: true, channelId: "92345678901234567", url: "https://discord.com/channels/42345678901234567/92345678901234567" };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    },
     validateSession: async (token) => {
       const emails = { "staff-session": "staff@example.test", "owner-session": application.email, "other-session": "other@example.test" };
       return emails[token] ? { email: emails[token] } : null;
@@ -63,6 +80,11 @@ const adminEndpoints = [
   ["GET", "/admin/checkins"],
   ["GET", "/admin/payouts"],
   ["GET", "/admin/setters"],
+  ["POST", "/admin/setters/5/invite", {}],
+  ["POST", "/admin/setters/5/verify", {}],
+  ["POST", "/admin/setters/5/channel", {}],
+  ["POST", "/admin/setters/5/mark-joined", {}],
+  ["POST", "/admin/setters/5/approval-message-copied", {}],
   ["POST", "/admin/test-data/seed", {}],
   ["DELETE", "/admin/test-data"],
 ];
@@ -98,6 +120,9 @@ test("every Setter admin endpoint accepts the shared OPS x-admin-key and denies 
 
   assert.ok(databaseCalls.some(({ sql, values }) => sql.includes("INSERT INTO setters") && /^S\d{3,4}-[A-Z]{2,4}$/.test(values[1])), "approval should create a setter with a valid code");
   assert.ok(databaseCalls.some(({ sql, values }) => sql.includes("INSERT INTO setter_audit_log") && values[1] === "approve"), "approval should create an approve audit entry");
+  for (const action of ["invite_regenerated", "discord_member_verified", "private_channel_created", "manual_mark_joined", "copy_approval_message"]) {
+    assert.ok(databaseCalls.some(({ sql, values }) => sql.includes("INSERT INTO setter_audit_log") && values[1] === action), `${action} should be audit logged`);
+  }
 });
 
 test("staff sessions retain read-only limits for Setter approvals and settings", async (t) => {

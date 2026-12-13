@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { DEFAULT_SETTINGS, duplicateFlags, generateSetterCode, isValidSetterCode, maskWallet, publicSetterSettings, cleanSetterAnswers, hasRequiredSetterApplicationAnswers, SETTER_PROGRAM_ENABLED } from "../setter-program.js";
+import { DEFAULT_SETTINGS, duplicateFlags, generateSetterCode, isValidSetterCode, isValidDiscordId, setterDiscordMismatch, transitionSetterStage, maskWallet, publicSetterSettings, cleanSetterAnswers, hasRequiredSetterApplicationAnswers, SETTER_PROGRAM_ENABLED } from "../setter-program.js";
 
 test("setter codes use the required format and initials", () => {
   assert.equal(generateSetterCode("Ada Lovelace", 7), "S007-AL");
@@ -20,6 +20,26 @@ test("duplicate detection flags matching email, Discord, and name", () => {
 test("wallet masking returns a safe non-admin representation", () => {
   assert.equal(maskWallet("0x1234567890abcdef"), "0x12…cdef");
   assert.equal(maskWallet(null), null);
+});
+
+test("Discord IDs require 17–20 digits and username mismatches are case-insensitive", () => {
+  assert.equal(isValidDiscordId("12345678901234567"), true);
+  assert.equal(isValidDiscordId("1234567890123456"), false);
+  assert.equal(isValidDiscordId("123456789012345678901"), false);
+  assert.equal(isValidDiscordId("1234567890123456x"), false);
+  assert.equal(setterDiscordMismatch("@Ada_1", "ada_1"), false);
+  assert.equal(setterDiscordMismatch("Ada#0001", "other"), true);
+  assert.equal(setterDiscordMismatch("", "other"), false);
+});
+
+test("Setter onboarding stage transitions are idempotent and do not regress completed work", () => {
+  assert.equal(transitionSetterStage("Approved", "invite_created"), "Invited");
+  assert.equal(transitionSetterStage("Invited", "member_verified"), "Joined");
+  assert.equal(transitionSetterStage("Joined", "discord_connected"), "Connected");
+  assert.equal(transitionSetterStage("Connected", "private_channel_created"), "Onboarded");
+  assert.equal(transitionSetterStage("Onboarded", "private_channel_created"), "Onboarded");
+  assert.equal(transitionSetterStage("Onboarded", "member_verified"), "Onboarded");
+  assert.equal(transitionSetterStage("Onboarded", "member_left"), "Invited");
 });
 
 test("setter settings have the requested safe defaults", () => {

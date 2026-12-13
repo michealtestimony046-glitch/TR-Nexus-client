@@ -14,3 +14,7 @@
 .setter-count-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:99px;background:#38bdf8;color:#03101b;font-size:10px;font-weight:900}
 .setter-approval-message{border-color:#38bdf866}
 @media(max-width:480px){.setter-actions{flex-wrap:wrap}.setter-actions button{flex:1 1 120px}.setter-admin-page{padding-bottom:110px}}
+
+@media(max-width:480px){.setter-onboarding-page .setter-timeline-item{padding:8px 0}.setter-onboarding-page .setter-timeline-item small{margin-top:2px}}
+
+.setter-onboarding-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.setter-onboarding-actions button{flex:1 1 130px;min-height:46px;padding:8px 10px;text-align:center;white-space:normal;line-height:1.25}

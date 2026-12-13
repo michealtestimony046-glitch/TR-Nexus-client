@@ -5,8 +5,9 @@ import {
   createSession, createVerifyPending, createResetPending, consumePending,
   checkRateLimit,
   updateDiscordIdentity, clearDiscordIdentity, validateSession,
-  saveAccountReferralCodeOnce,
+  saveAccountReferralCodeOnce, getDatabase,
 } from "../store.js";
+import { createSetterSchemaEnsurer, setterDiscordMismatch } from "../setter-program.js";
 import { sendVerificationEmail, sendResetEmail } from "../email.js";
 import passportInstance from "../passport.js";
 import { normalizeReferralCode } from "../referral.js";
@@ -16,6 +17,7 @@ const router = Router();
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || "").trim().replace(/\/$/, "");
 const FRONTEND_BASE = FRONTEND_URL || "http://localhost:5173";
+const ensureSetterSchema = createSetterSchemaEnsurer(getDatabase);
 
 export function safeOAuthReturnPath(value) {
   return safeInternalReturnPath(value, FRONTEND_BASE);
@@ -323,7 +325,7 @@ function unsignedDiscordReturnPath(token) {
 
 function discordFailureReason(error, fallback = "callback_failed") {
   const code = String(error?.message || "");
-  const allowed = new Set(["missing_token", "malformed_token", "bad_signature", "expired", "secret_missing", "handoff_invalid", "code_missing", "code_exchange", "identity_fetch", "identity_save"]);
+    const allowed = new Set(["missing_token", "malformed_token", "bad_signature", "expired", "secret_missing", "handoff_invalid", "code_missing", "code_exchange", "identity_fetch", "identity_save", "setter_not_found"]);
   return allowed.has(code) ? code : fallback;
 }
 
@@ -401,6 +403,51 @@ router.get("/discord/start-token", async (req, res) => {
   }
 });
 
+router.get("/discord/setter-start-token", async (req, res) => {
+  const sessionToken = bearer(req);
+  const returnPath = safeDiscordReturnPath(req.query.return_to || "/setters");
+  const user = await validateSession(sessionToken);
+  if (!user) return res.status(401).json({ ok: false, error: "Unauthorized." });
+  try {
+    await ensureSetterSchema();
+    const setters = await getDatabase()`SELECT id FROM setters WHERE LOWER(user_id) = LOWER(${user.email}) AND LOWER(status) <> 'removed' ORDER BY id DESC LIMIT 1`;
+    if (!setters.length) return res.status(403).json({ ok: false, error: "An approved Setter record is required to connect Discord." });
+    const handoff = signDiscordState({
+      type: "setter_discord_start", user_id: user.email, return_path: returnPath,
+      nonce: crypto.randomBytes(16).toString("hex"), exp: Math.floor(Date.now() / 1000) + 60,
+    });
+    return res.json({ ok: true, handoff });
+  } catch (error) {
+    console.error("[discord/setter-start] handoff_failed", { reason: error?.message || "unknown" });
+    return res.status(500).json({ ok: false, error: "Unable to start Setter Discord linking." });
+  }
+});
+
+router.get("/discord/setter-start", async (req, res) => {
+  const returnPath = safeDiscordReturnPath(req.query.return_to || "/setters");
+  let handoff;
+  try {
+    handoff = verifyDiscordState(req.query.handoff);
+    if (handoff.type !== "setter_discord_start") throw new Error("handoff_invalid");
+  } catch {
+    return res.redirect(`${discordRedirect(returnPath, "failed")}&reason=handoff_invalid`);
+  }
+  const stateReturnPath = safeDiscordReturnPath(handoff.return_path || "/setters");
+  const clientId = process.env.DISCORD_CLIENT_ID;
+  const redirectUri = process.env.DISCORD_REDIRECT_URI;
+  if (!clientId || !redirectUri) return res.redirect(`${discordRedirect(stateReturnPath, "failed")}&reason=not_configured`);
+  try {
+    const state = signDiscordState({
+      type: "setter_discord_start", user_id: handoff.user_id, return_path: stateReturnPath,
+      nonce: crypto.randomBytes(16).toString("hex"), exp: Math.floor(Date.now() / 1000) + DISCORD_STATE_TTL_SECONDS,
+    });
+    const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "identify", state });
+    return res.redirect(`https://discord.com/oauth2/authorize?${query}`);
+  } catch {
+    return res.redirect(`${discordRedirect(stateReturnPath, "failed")}&reason=state_create`);
+  }
+});
+
 // Backwards-compatible alias for older portal builds.
 router.get("/discord", (req, res) => res.redirect(`/api/auth/discord/start${req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : ""}`));
 
@@ -434,9 +481,22 @@ router.get("/discord/callback", async (req, res) => {
     const userResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } });
     if (!userResponse.ok) throw new Error("identity_fetch");
     const discordUser = await userResponse.json();
-    const saved = await updateDiscordIdentity(email, discordUser.id, discordUser.username || discordUser.global_name || null);
-    if (!saved) throw new Error("identity_save");
-    console.info("[discord/callback] identity_saved", { discordUserId: discordUser.id, returnPath: signedState.return_path, projectId: signedState.project_id || null });
+    if (signedState.type === "setter_discord_start") {
+      await ensureSetterSchema();
+      const db = getDatabase();
+      const setters = await db`SELECT id, discord_username FROM setters WHERE LOWER(user_id) = LOWER(${email}) AND LOWER(status) <> 'removed' ORDER BY id DESC LIMIT 1`;
+      const setter = setters[0];
+      if (!setter) throw new Error("setter_not_found");
+      const username = String(discordUser.username || discordUser.global_name || "").trim() || null;
+      const mismatch = setterDiscordMismatch(setter.discord_username, username);
+      const saved = await db`UPDATE setters SET discord_id = ${String(discordUser.id)}, discord_username = ${username}, discord_username_mismatch = ${mismatch}, onboarding_error_code = NULL WHERE id = ${setter.id} RETURNING id`;
+      if (!saved.length) throw new Error("identity_save");
+      await db`INSERT INTO setter_audit_log (actor_email, action, entity, entity_id, details) VALUES (${email}, 'discord_identity_connected', 'setter', ${String(setter.id)}, ${JSON.stringify({ discord_username: username, mismatch })}::jsonb)`;
+    } else {
+      const saved = await updateDiscordIdentity(email, discordUser.id, discordUser.username || discordUser.global_name || null);
+      if (!saved) throw new Error("identity_save");
+    }
+    console.info("[discord/callback] identity_saved", { discordUserId: String(discordUser.id), returnPath: signedState.return_path, mode: signedState.type === "setter_discord_start" ? "setter" : "client", projectId: signedState.project_id || null });
     return res.redirect(redirect("connected"));
   } catch (error) {
     const reason = discordFailureReason(error);

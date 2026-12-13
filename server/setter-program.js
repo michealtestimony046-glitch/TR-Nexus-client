@@ -20,13 +20,18 @@ export const DEFAULT_SETTINGS = {
     { id: "why_join", label: "Why do you want to join?", type: "textarea", required: true },
     { id: "agree_rules", label: "I agree to the setter rules", type: "checkbox", required: true },
   ],
-  stage_names: ["Applied", "Approved", "Joined", "Connected", "Onboarded", "Active", "Paused", "Removed"],
+  stage_names: ["Applied", "Approved", "Invited", "Joined", "Connected", "Onboarded", "Active", "Paused", "Removed"],
   message_templates: {
     approval: "Welcome {{name}} — you are approved as setter {{code}}. Referral: {{referral_link}}. Log leads: {{log_link}}. Check-ins: {{checkin_link}}. Discord invite: {{invite_link}}.",
     decline: "Thanks for applying, {{name}}. We are unable to approve your application at this time.",
     next_steps: "Next steps for {{name}} ({{code}}): join Discord using {{invite_link}}. Your dashboard is coming soon.",
+    welcome: "Welcome {{mention}}! Your setter code is {{code}}. Training: {{training_link}}. Guide channel: {{guide_channel}}. Check-in channel: {{checkin_channel}}. Log leads: {{log_link}}. Referral: {{referral_link}}.",
   },
-  discord_ids: { guild: "", setter_role: "", setter_category: "", training_channel: "", guide_channel: "" },
+  discord_ids: { guild: "", setter_role: "", setter_category: "", invite_channel: "", training_channel: "", guide_channel: "", checkin_channel: "" },
+  training_link: "https://portal.trlabs.tech/setters",
+  channel_name_pattern: "setter-{username}",
+  invite_expiry_days: 7,
+  invite_max_uses: 1,
   invite_expiry_hours: 72,
   invite_max_uses: 1,
   training_required_before_logging: false,
@@ -68,7 +73,43 @@ export function publicSetterSettings(settings = {}) {
     weekly_lead_cap: settings.weekly_lead_cap ?? DEFAULT_SETTINGS.weekly_lead_cap,
     time_zones: Array.isArray(settings.time_zones) && settings.time_zones.length ? settings.time_zones : DEFAULT_SETTINGS.time_zones,
     application_questions: applicationQuestions,
+    training_link: settings.training_link || DEFAULT_SETTINGS.training_link,
   };
+}
+
+export function isValidDiscordId(value) {
+  return typeof value === "string" && /^\d{17,20}$/.test(value);
+}
+
+function normalizeDiscordUsername(value) {
+  return String(value || "").trim().replace(/^@+/, "").toLowerCase();
+}
+
+export function setterDiscordMismatch(applicationUsername, connectedUsername) {
+  const application = normalizeDiscordUsername(applicationUsername);
+  const connected = normalizeDiscordUsername(connectedUsername);
+  return Boolean(application && connected && application !== connected);
+}
+
+const setterStageTransitions = {
+  invite_created: { Approved: "Invited", Invited: "Invited" },
+  member_verified: { Approved: "Joined", Invited: "Joined", Joined: "Joined", Connected: "Connected", Onboarded: "Onboarded" },
+  discord_connected: { Joined: "Connected", Connected: "Connected", Onboarded: "Onboarded" },
+  private_channel_created: { Connected: "Onboarded", Onboarded: "Onboarded" },
+  manual_mark_joined: { Approved: "Joined", Invited: "Joined", Joined: "Joined" },
+  member_left: { Joined: "Invited", Connected: "Invited", Onboarded: "Invited" },
+};
+
+export function transitionSetterStage(currentStatus, event) {
+  const status = String(currentStatus || "").trim();
+  const canonical = status ? status[0].toUpperCase() + status.slice(1).toLowerCase() : "Approved";
+  return setterStageTransitions[event]?.[canonical] || status || canonical;
+}
+
+export function renderSetterTemplate(template, values = {}) {
+  return String(template || "").replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (placeholder, key) =>
+    Object.prototype.hasOwnProperty.call(values, key.toLowerCase()) ? String(values[key.toLowerCase()] ?? "") : placeholder,
+  );
 }
 
 export function cleanSetterAnswers(input) {
@@ -131,7 +172,15 @@ export const SETTER_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS setter_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS setter_audit_log (id BIGSERIAL PRIMARY KEY, actor_email TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id TEXT, details JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS setter_applications (id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, answers JSONB NOT NULL DEFAULT '{}'::jsonb, status TEXT NOT NULL DEFAULT 'applied', reviewed_by TEXT, reviewed_at TIMESTAMPTZ, decline_reason TEXT, admin_message TEXT, is_test BOOLEAN NOT NULL DEFAULT FALSE, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS setters (id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, setter_code TEXT NOT NULL UNIQUE, full_name TEXT NOT NULL, discord_username TEXT NOT NULL, discord_id TEXT, x_handle TEXT, time_zone TEXT, status TEXT NOT NULL DEFAULT 'Approved', wallet_network TEXT, wallet_address TEXT, applied_at TIMESTAMPTZ, approved_at TIMESTAMPTZ, notes TEXT, is_test BOOLEAN NOT NULL DEFAULT FALSE);
+CREATE TABLE IF NOT EXISTS setters (id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, setter_code TEXT NOT NULL UNIQUE, full_name TEXT NOT NULL, discord_username TEXT NOT NULL, discord_id TEXT, x_handle TEXT, time_zone TEXT, status TEXT NOT NULL DEFAULT 'Approved', wallet_network TEXT, wallet_address TEXT, applied_at TIMESTAMPTZ, approved_at TIMESTAMPTZ, notes TEXT, is_test BOOLEAN NOT NULL DEFAULT FALSE, invite_url TEXT, invite_expires_at TIMESTAMPTZ, private_channel_id TEXT, private_channel_url TEXT, onboarding_error_code TEXT, discord_username_mismatch BOOLEAN NOT NULL DEFAULT FALSE, join_acknowledged_at TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS setter_onboarding_locks (setter_id BIGINT NOT NULL REFERENCES setters(id) ON DELETE CASCADE, action TEXT NOT NULL, lock_token TEXT NOT NULL, acquired_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (setter_id, action));
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS invite_url TEXT;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS invite_expires_at TIMESTAMPTZ;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS private_channel_id TEXT;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS private_channel_url TEXT;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS onboarding_error_code TEXT;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS discord_username_mismatch BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE setters ADD COLUMN IF NOT EXISTS join_acknowledged_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS setter_leads (id BIGSERIAL PRIMARY KEY, setter_id BIGINT REFERENCES setters(id) ON DELETE SET NULL, lead_username TEXT, platform TEXT, post_link TEXT, status TEXT NOT NULL DEFAULT 'pending', checklist JSONB NOT NULL DEFAULT '{}'::jsonb, duplicate_of BIGINT, project_id TEXT, rejection_reason TEXT, staff_notes TEXT, logged_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, is_test BOOLEAN NOT NULL DEFAULT FALSE);
 CREATE TABLE IF NOT EXISTS setter_checkins (id BIGSERIAL PRIMARY KEY, setter_id BIGINT REFERENCES setters(id) ON DELETE CASCADE, date DATE NOT NULL, replies INTEGER NOT NULL DEFAULT 0, links_sent INTEGER NOT NULL DEFAULT 0, is_test BOOLEAN NOT NULL DEFAULT FALSE);
 CREATE TABLE IF NOT EXISTS setter_earnings_ledger (id BIGSERIAL PRIMARY KEY, setter_id BIGINT REFERENCES setters(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('earned','paid','adjustment')), amount NUMERIC(12,2) NOT NULL, lead_id BIGINT, tx_id TEXT, note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, is_test BOOLEAN NOT NULL DEFAULT FALSE);
@@ -141,3 +190,14 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'client
 CREATE INDEX IF NOT EXISTS setter_applications_status_idx ON setter_applications(status);
 CREATE INDEX IF NOT EXISTS setters_user_id_idx ON setters(user_id);
 `;
+
+export function createSetterSchemaEnsurer(getDatabase) {
+  let promise;
+  return async function ensureSetterSchema() {
+    if (!promise) promise = (async () => {
+      const db = getDatabase();
+      for (const statement of SETTER_SCHEMA_SQL.split(";").map((part) => part.trim()).filter(Boolean)) await db.query(statement);
+    })().catch((error) => { promise = null; throw error; });
+    return promise;
+  };
+}
