@@ -1850,3 +1850,165 @@ body {
 @media (max-width: 720px) {
   .home-shell .hero-glass-card h1 { font-size: clamp(34px, 8.5vw, 48px); }
 }
+
+/* Responsive correction: keep the desktop split layout, but restore full-width mobile cards. */
+@media (max-width: 900px) {
+  .home-shell .hero-wrap {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 0;
+    padding: 112px 24px 64px;
+    gap: 30px;
+  }
+  .home-shell .hero-text {
+    flex: none;
+    width: 100%;
+    max-width: 720px;
+  }
+  .home-shell .hero-phone {
+    flex: none;
+    width: min(100%, 720px);
+  }
+}
+@media (max-width: 720px) {
+  .home-shell .nav {
+    position: sticky;
+    inset: auto;
+    top: 10px;
+    margin-bottom: -76px;
+  }
+  .home-shell > .christmas-promo-banner ~ .nav { top: 10px; }
+  .home-shell .nav-inner {
+    width: calc(100% - 28px);
+    min-height: 60px;
+    height: 60px;
+    padding: 0 16px;
+  }
+  .home-shell .hero-wrap {
+    min-height: 0;
+    padding: 100px 16px 58px;
+    gap: 30px;
+  }
+  .home-shell .hero-glass-card {
+    width: 100%;
+    padding: 25px 22px 26px;
+    border-radius: 26px;
+    text-align: center;
+  }
+  .home-shell .hero-glass-card h1 {
+    margin-bottom: 16px;
+    font-size: clamp(31px, 8.5vw, 36px);
+    line-height: 1.06;
+  }
+  .home-shell .hero-glass-card p {
+    max-width: 39ch;
+    margin: 0 auto;
+    font-size: 16px !important;
+    line-height: 1.6;
+  }
+  .home-shell .hero-glass-card .h-cta-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: min(100%, 420px);
+    margin: 25px auto 0;
+    gap: 11px;
+  }
+  .home-shell .hero-glass-card .h-cta-row > a {
+    width: 100%;
+    min-height: 52px;
+    justify-content: center;
+  }
+  .home-shell .hero-glass-card .h-trust { justify-content: center; }
+  .home-shell .hero-phone { width: 100%; }
+  .dashboard-preview { grid-template-columns: 1fr; min-height: 0; transform: none; border-radius: 24px; }
+  .dashboard-preview-sidebar { display: none; }
+  .preview-topbar { min-height: 52px; padding: 0 14px; }
+  .preview-content { padding: 22px 17px 18px; }
+  .preview-content h2 { font-size: 23px; }
+  .preview-intro { font-size: 12px; }
+  .preview-project-heading h3 { font-size: 15px; }
+  .preview-project-heading p { font-size: 10px; }
+  .preview-milestone strong { font-size: 10px; }
+  .preview-milestone small { font-size: 9px; }
+}
+@media (max-width: 480px) {
+  .home-shell .hero-wrap { padding-inline: 14px; gap: 26px; }
+  .home-shell .hero-glass-card { padding: 23px 19px 24px; }
+  .home-shell .hero-glass-card .h-cta-row { align-items: stretch; }
+}
+
+.preview-user-avatar svg { width: 17px; height: 17px; stroke: rgba(255,255,255,.9); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Keep seasonal promotion, but ensure decoration never competes with readable copy. */
+.christmas-snow { z-index: 1 !important; opacity: .04 !important; }
+.christmas-santa-cap { display: none !important; }
+
+/* Final responsive polish: the live project card and its device preview get their own columns. */
+.preview-project-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 135px;
+  align-items: center;
+  gap: 12px;
+}
+.preview-project-card { min-width: 0; }
+.dashboard-preview-shell.has-device-preview { margin-bottom: 0; }
+.dashboard-phone-slot {
+  position: relative;
+  inset: auto;
+  width: 135px;
+  height: 270px;
+  overflow: visible;
+  pointer-events: none;
+  transform: none;
+}
+.dashboard-phone-slot > div {
+  width: 270px;
+  height: 540px;
+  flex: none;
+  transform: scale(.5);
+  transform-origin: top left;
+}
+.dashboard-phone-slot .phone-frame { flex: 0 0 auto; }
+.dashboard-phone-slot .badge-tl,
+.dashboard-phone-slot .badge-br,
+.dashboard-phone-slot .badge-ml { display: none !important; }
+.preview-float-note { display: none !important; }
+
+@media (max-width: 720px) {
+  .home-shell .hero-wrap { padding-top: 58px; padding-bottom: 54px; }
+  .preview-project-layout { grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; }
+  .dashboard-phone-slot { width: 120px; height: 246px; }
+  .dashboard-phone-slot > div {
+    width: 220px;
+    height: 450px;
+    transform: scale(.55);
+  }
+  .dashboard-phone-slot .phone-frame {
+    width: 220px !important;
+    height: 450px !important;
+    flex: 0 0 220px !important;
+    border-radius: 34px !important;
+  }
+  .dashboard-preview-shell.has-device-preview { margin-bottom: 0; }
+}
+@media (max-width: 380px) {
+  .preview-project-layout { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-phone-slot { justify-self: center; }
+}
+
+/* One-card service categories are centered rather than stranded in a desktop grid. */
+.svc-grid > .svc:only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 440px);
+}
+.svc {
+  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(73,67,104,.25) 52%, rgba(17,20,40,.62));
+  border-color: rgba(225,218,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 20px 45px rgba(0,0,0,.18);
+}
+.svc.elite {
+  background: linear-gradient(145deg, rgba(212,175,106,.13), rgba(73,67,104,.24) 54%, rgba(17,20,40,.64));
+}

@@ -7,12 +7,11 @@ const MILESTONES = [
   { label: "Report & next steps", detail: "Your findings will appear here when ready.", state: "upcoming" },
 ];
 
-export default function DashboardPreview({ destination = "/login" }) {
+export default function DashboardPreview({ destination = "/login", children }) {
   return (
-    <div className="dashboard-preview-shell">
+    <div className={`dashboard-preview-shell${children ? " has-device-preview" : ""}`}>
       <div className="dashboard-preview" role="group" aria-label="Illustrative preview of the T and R Labs client portal">
         <aside className="dashboard-preview-sidebar" aria-hidden="true">
-          <div className="preview-brand-mark">T<span>/</span>R</div>
           <div className="preview-sidebar-label">WORKSPACE</div>
           <div className="preview-nav-item is-active">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
@@ -28,7 +27,9 @@ export default function DashboardPreview({ destination = "/login" }) {
           </div>
           <div className="preview-sidebar-spacer" />
           <div className="preview-user">
-            <span className="preview-user-avatar">TR</span>
+            <span className="preview-user-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+            </span>
             <span><strong>Client workspace</strong><small>Private &amp; secure</small></span>
           </div>
         </aside>
@@ -44,7 +45,8 @@ export default function DashboardPreview({ destination = "/login" }) {
             <h2>Your launch, in progress.</h2>
             <p className="preview-intro">One secure place to follow updates, review deliverables, and talk with your team.</p>
 
-            <article className="preview-project-card">
+            <div className="preview-project-layout">
+              <article className="preview-project-card">
               <div className="preview-project-heading">
                 <div>
                   <span className="preview-project-label">EXAMPLE PROJECT</span>
@@ -67,7 +69,9 @@ export default function DashboardPreview({ destination = "/login" }) {
                   </div>
                 ))}
               </div>
-            </article>
+              </article>
+              {children && <div className="dashboard-phone-slot" aria-hidden="true">{children}</div>}
+            </div>
 
             <div className="preview-footer-row">
               <span className="preview-secure-note"><span aria-hidden="true">✦</span> Built around your project</span>
@@ -76,7 +80,6 @@ export default function DashboardPreview({ destination = "/login" }) {
           </div>
         </div>
       </div>
-      <div className="preview-float-note" aria-hidden="true"><span>✦</span> One calm place to keep your launch moving</div>
     </div>
   );
 }

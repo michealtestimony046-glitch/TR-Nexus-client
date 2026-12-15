@@ -598,7 +598,9 @@ export default function Home() {
 
           {/* RIGHT — Phone */}
           <div className="hero-phone">
-            <DashboardPreview destination={session ? "/portal" : "/login"} />
+            <DashboardPreview destination={session ? "/portal" : "/login"}>
+              <PhoneMockup />
+            </DashboardPreview>
           </div>
         </div>
 
