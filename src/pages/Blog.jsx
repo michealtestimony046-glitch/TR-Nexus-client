@@ -19,20 +19,38 @@ function inlineMarkdown(value) {
 
 export function parseMarkdown(markdown) {
   const lines = markdown.replace(/\r/g, "").split("\n");
-  const blocks = []; let paragraph = []; let list = [];
+  const blocks = [];
+  let paragraph = [];
   const flushParagraph = () => { if (paragraph.length) { blocks.push({ type: "p", text: paragraph.join(" ") }); paragraph = []; } };
-  const flushList = () => { if (list.length) { blocks.push({ type: "list", items: list }); list = []; } };
-  for (const line of lines) {
-    if (!line.trim()) { flushParagraph(); flushList(); continue; }
-    if (/^\*Updated:/.test(line)) { flushParagraph(); flushList(); continue; }
-    if (/^#\s+/.test(line)) { flushParagraph(); flushList(); if (blocks.length === 0) continue; }
+  const isTableSeparator = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const parseTableRow = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { flushParagraph(); i += 1; continue; }
+    if (/^\*Updated:/.test(line)) { flushParagraph(); i += 1; continue; }
+    if (/^#\s+/.test(line)) { flushParagraph(); if (blocks.length === 0) { i += 1; continue; } }
     const heading = line.match(HEADING_RE);
-    if (heading) { flushParagraph(); flushList(); blocks.push({ type: "heading", level: heading[1].length, text: heading[2] }); continue; }
-    if (/^- \[[ xX]\]\s+/.test(line) || /^[-*]\s+/.test(line)) { flushParagraph(); const checked = /^- \[[xX]\]/.test(line); list.push({ text: line.replace(/^- (?:\[[ xX]\]\s+)?/, ""), checked }); continue; }
-    if (/^\*[^*].*\*$/.test(line)) { flushParagraph(); flushList(); blocks.push({ type: "note", text: line.slice(1, -1) }); continue; }
-    flushList(); paragraph.push(line.trim());
+    if (heading) { flushParagraph(); blocks.push({ type: "heading", level: heading[1].length, text: heading[2] }); i += 1; continue; }
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) { flushParagraph(); blocks.push({ type: "hr" }); i += 1; continue; }
+    if (/^\s*\|?.+\|.+\|?\s*$/.test(line) && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      flushParagraph(); const headers = parseTableRow(line); const rows = []; i += 2;
+      while (i < lines.length && /^\s*\|?.+\|.+\|?\s*$/.test(lines[i]) && lines[i].trim()) { rows.push(parseTableRow(lines[i])); i += 1; }
+      blocks.push({ type: "table", headers, rows }); continue;
+    }
+    if (/^>\s?/.test(line)) {
+      flushParagraph(); const quote = []; while (i < lines.length && /^>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^>\s?/, "")); i += 1; } blocks.push({ type: "blockquote", text: quote.join(" ") }); continue;
+    }
+    if (/^- \[[ xX]\]\s+/.test(line) || /^[-*]\s+/.test(line)) {
+      flushParagraph(); const items = []; while (i < lines.length && (/^- \[[ xX]\]\s+/.test(lines[i]) || /^[-*]\s+/.test(lines[i]))) { const current = lines[i]; items.push({ text: current.replace(/^- (?:\[[ xX]\]\s+)?/, ""), checked: /^- \[[xX]\]/.test(current) }); i += 1; } blocks.push({ type: "list", ordered: false, items }); continue;
+    }
+    if (/^\d+\.\s+/.test(line)) {
+      flushParagraph(); const items = []; while (i < lines.length && /^\d+\.\s+/.test(lines[i])) { items.push({ text: lines[i].replace(/^\d+\.\s+/, ""), checked: false }); i += 1; } blocks.push({ type: "list", ordered: true, items }); continue;
+    }
+    if (/^\*[^*].*\*$/.test(line)) { flushParagraph(); blocks.push({ type: "note", text: line.slice(1, -1) }); i += 1; continue; }
+    flushParagraph(); paragraph.push(line.trim()); i += 1;
   }
-  flushParagraph(); flushList(); return blocks;
+  flushParagraph(); return blocks;
 }
 
 function useSeo(article) {
@@ -81,7 +99,10 @@ function ArticleContent({ markdown }) {
   const blocks = useMemo(() => parseMarkdown(markdown), [markdown]);
   return <div className="article-prose">{blocks.map((block, index) => {
     if (block.type === "heading") { const Tag = block.level === 3 ? "h3" : "h2"; return <Tag id={slugify(block.text)} key={index}>{inlineMarkdown(block.text)}</Tag>; }
-    if (block.type === "list") return <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item.checked && <span className="checkmark" aria-hidden="true">✓</span>}{inlineMarkdown(item.text)}</li>)}</ul>;
+    if (block.type === "list") { const List = block.ordered ? "ol" : "ul"; return <List key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item.checked && <span className="checkmark" aria-hidden="true">✓</span>}{inlineMarkdown(item.text)}</li>)}</List>; }
+    if (block.type === "table") return <div className="article-table-scroll" key={index}><table><thead><tr>{block.headers.map((header) => <th scope="col" key={header}>{inlineMarkdown(header)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{block.headers.map((_, cellIndex) => <td key={cellIndex}>{inlineMarkdown(row[cellIndex] || "")}</td>)}</tr>)}</tbody></table></div>;
+    if (block.type === "blockquote") return <blockquote key={index}>{inlineMarkdown(block.text)}</blockquote>;
+    if (block.type === "hr") return <hr key={index} />;
     if (block.type === "note") return <p className="article-note" key={index}>{inlineMarkdown(block.text)}</p>;
     return <p key={index}>{inlineMarkdown(block.text)}</p>;
   })}</div>;
@@ -91,8 +112,10 @@ function ArticlePage({ article }) {
   useSeo(article);
   const headings = parseMarkdown(article.content).filter((block) => block.type === "heading");
   const related = ARTICLES.filter((candidate) => candidate.slug !== article.slug && candidate.category === article.category).slice(0, 3);
+  const seriesArticles = ARTICLES.filter((candidate) => candidate.series && candidate.series === article.series).sort((a, b) => Number(a.seriesPart || 0) - Number(b.seriesPart || 0));
   return <section className="article-page page-pad-top"><div className="container">
     <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/blog">Blog</Link><span>/</span><span aria-current="page">{article.category}</span></nav>
+    {seriesArticles.length > 1 && <nav className="article-series" aria-label={`${article.series} series`}><div><span className="series-label">Series</span><strong>{article.series}</strong></div><div className="series-links">{seriesArticles.map((item) => <Link className={item.slug === article.slug ? "active" : ""} to={`/blog/${item.slug}`} key={item.slug}>Part {item.seriesPart}: {item.title}</Link>)}</div></nav>}
     <header className="article-header"><div className="blog-kicker">{article.category}</div><h1>{article.title}</h1><p className="article-dek">{article.description}</p><div className="article-byline"><span>By <strong>{article.author}</strong></span><span>Published {article.published}</span><span>Updated {article.updated}</span><span>{article.readingTime}</span></div></header>
     <div className="article-layout"><aside className="article-toc" aria-label="Table of contents"><div className="toc-label">On this page</div><ol>{headings.map((heading) => <li className={heading.level === 3 ? "toc-sub" : ""} key={heading.text}><a href={`#${slugify(heading.text)}`}>{heading.text}</a></li>)}</ol></aside><main><ArticleContent markdown={article.content} /></main></div>
     {related.length > 0 && <section className="related-articles" aria-labelledby="related-title"><div className="blog-list-heading"><h2 id="related-title">Related articles</h2></div><div className="blog-grid">{related.map((item) => <Link className="blog-card" to={`/blog/${item.slug}`} key={item.slug}><div className="blog-kicker">{item.category}</div><h3>{item.title}</h3><p>{item.excerpt}</p></Link>)}</div></section>}

@@ -12,6 +12,8 @@ ogImage: https://portal.trlabs.tech/og-image.png?v=2
 published: 2026-12-15
 updated: 2026-12-15
 category: Android App Testing
+series: Google Play Closed Testing & Production Access
+seriesPart: 1
 keywords: ["keyword one", "keyword two"]
 author: T/R Labs
 readingTime: 5 min read
