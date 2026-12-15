@@ -301,7 +301,7 @@ function AdminShell({ password, onUnauthorized, onApplicationCount }) {
 
 export default function Setters({ admin = false, onApplicationCount }) {
   const { session } = useAuth(); const location = useLocation(); const wantsApply = new URLSearchParams(location.search).has("apply");
-  const [adminKey, setAdminKey] = useState(() => localStorage.getItem("tr_admin_session") || ""); const [enabled, setEnabled] = useState(null); const [loadError, setLoadError] = useState(""); const [retry, setRetry] = useState(0);
+  const [adminKey, setAdminKey] = useState(() => typeof window === "undefined" ? "" : window.localStorage.getItem("tr_admin_session") || ""); const [enabled, setEnabled] = useState(admin ? null : true); const [loadError, setLoadError] = useState(""); const [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;
     api("/api/setters/config").then((result) => {
