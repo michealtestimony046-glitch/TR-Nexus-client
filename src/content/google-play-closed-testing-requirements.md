@@ -1,3 +1,23 @@
+---
+slug: google-play-closed-testing-requirements
+title: "Google Play Closed Testing Requirements: 12 Testers, 14 Days & Production Access"
+excerpt: "A practical guide to Google's 12-tester, 14-day closed testing requirement, tester engagement, production access preparation, and common misunderstandings."
+description: "Learn how Google's 12-tester, 14-day closed testing requirement works, how to organize participation, and what to prepare before requesting production access."
+seoTitle: "Google Play Closed Testing Requirements: 12 Testers, 14 Days & Production Access | T/R Labs"
+metaDescription: "Learn how Google's 12-tester, 14-day closed testing requirement works, how to organize participation, and what to prepare before requesting production access."
+canonical: https://portal.trlabs.tech/blog/google-play-closed-testing-requirements
+ogTitle: "Google Play Closed Testing Requirements: 12 Testers, 14 Days & Production Access"
+ogDescription: "A practical guide to Google's 12-tester, 14-day closed testing requirement and production access preparation."
+ogImage: https://portal.trlabs.tech/og-image.png?v=2
+published: 2026-12-15
+updated: 2026-12-15
+category: Google Play Closed Testing
+keywords: ["Google Play closed testing", "12 testers 14 days", "production access", "Android app testing"]
+author: T/R Labs
+readingTime: 9 min read
+status: published
+draft: false
+---
 
 # Google Play Closed Testing Requirements: 12 Testers, 14 Days & Production Access
 
@@ -227,4 +247,3 @@ For the most accurate and current information, always refer to Google's document
 - [Google Play Developer Content Policies](https://play.google.com/about/developer-content-policy/)
 
 *This guide was checked against Google's published documentation on December 15, 2026. Requirements and procedures may change.*
-
