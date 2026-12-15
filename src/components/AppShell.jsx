@@ -128,8 +128,7 @@ export default function AppShell({ children }) {
   const [chatMessages,   setChatMessages  ] = useState([]);
   const [chatProjectId,  setChatProjectId ] = useState(null);
   const [setterEnabled, setSetterEnabled] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileNavCollapsed, setMobileNavCollapsed] = useState(false);
+  const [bottomNavCollapsed, setBottomNavCollapsed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -146,8 +145,7 @@ export default function AppShell({ children }) {
   // Scroll to top on route change
   React.useEffect(() => {
     window.scrollTo(0, 0);
-    setMobileMenuOpen(false);
-    setMobileNavCollapsed(false);
+    setBottomNavCollapsed(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -155,28 +153,21 @@ export default function AppShell({ children }) {
     const onScroll = () => {
       const currentY = window.scrollY;
       if (!window.matchMedia("(max-width: 720px)").matches) {
-        setMobileNavCollapsed(false);
+        setBottomNavCollapsed(false);
         previousY = currentY;
         return;
       }
 
       const delta = currentY - previousY;
-      if (delta > 6) {
-        setMobileNavCollapsed(false);
-        setMobileMenuOpen(false);
+      if (delta > 6 || currentY <= 24) {
+        setBottomNavCollapsed(false);
       } else if (delta < -6 && currentY > 24) {
-        setMobileNavCollapsed(true);
-        setMobileMenuOpen(false);
-      } else if (currentY <= 24) {
-        setMobileNavCollapsed(false);
+        setBottomNavCollapsed(true);
       }
       previousY = currentY;
     };
     const onResize = () => {
-      if (!window.matchMedia("(max-width: 720px)").matches) {
-        setMobileNavCollapsed(false);
-        setMobileMenuOpen(false);
-      }
+      if (!window.matchMedia("(max-width: 720px)").matches) setBottomNavCollapsed(false);
       previousY = window.scrollY;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -186,15 +177,6 @@ export default function AppShell({ children }) {
       window.removeEventListener("resize", onResize);
     };
   }, []);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileMenuOpen]);
 
   // Load unread count on mount / session change
   useEffect(() => {
@@ -259,25 +241,21 @@ export default function AppShell({ children }) {
   const isHome = location.pathname === "/";
   const bottomTabs = session ? TABS_LOGGED_IN : TABS;
   const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
-  const mobileLinks = [...TABS, ...resourceLinks];
-  const currentMobileLink = mobileLinks.find((item) =>
+  const currentBottomPage = [...bottomTabs, ...resourceLinks].find((item) =>
     item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
-  const currentMobileIcon = currentMobileLink?.icon || (
-    currentMobileLink?.to === "/contact" ? Icon.send :
-      currentMobileLink?.to === "/setters" ? Icon.portal :
-        currentMobileLink?.to === "/streak-checker" ? Icon.grid : Icon.info
+  const currentBottomIcon = currentBottomPage?.icon || (
+    location.pathname.startsWith("/services") || location.pathname === "/streak-checker" ? Icon.grid :
+      location.pathname.startsWith("/portal") || location.pathname === "/setters" ? Icon.portal :
+        location.pathname === "/contact" ? Icon.send : Icon.info
   );
-  const closeMobileMenu = () => {
-    setMobileMenuOpen(false);
-    setMobileNavCollapsed(false);
-  };
+  const currentBottomLabel = currentBottomPage?.label || "Current page";
 
   return (
     <div className={`shell${isHome ? " home-shell" : ""}`}>
       <ChristmasPromoBanner />
       <ChristmasTheme />
-      <nav className={`nav${mobileNavCollapsed ? " mobile-nav-collapsed" : ""}${mobileMenuOpen ? " mobile-nav-menu-open" : ""}`}>
+      <nav className="nav">
           <div className="container nav-inner">
             <Brand />
             <div className="nav-links">
@@ -309,54 +287,7 @@ export default function AppShell({ children }) {
                 <NavLink to="/services" className="nav-cta">Choose a service</NavLink>
               )}
             </div>
-            <div className="mobile-nav-actions">
-              <NavLink to="/services" className="mobile-nav-service" onClick={closeMobileMenu}>Choose a service</NavLink>
-              <button
-                type="button"
-                className="mobile-menu-toggle"
-                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-                aria-expanded={mobileMenuOpen}
-                aria-controls="mobile-page-menu"
-                onClick={() => {
-                  setMobileNavCollapsed(false);
-                  setMobileMenuOpen((open) => !open);
-                }}
-              >
-                <span /><span /><span />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="mobile-current-page"
-              aria-label={`Expand navigation. Current page: ${currentMobileLink?.label || "Page"}`}
-              onClick={() => setMobileNavCollapsed(false)}
-            >
-              {currentMobileIcon}
-            </button>
           </div>
-          {mobileMenuOpen && (
-            <div className="mobile-page-menu" id="mobile-page-menu" aria-label="All pages">
-              {mobileLinks.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => `mobile-page-link${isActive ? " active" : ""}`}
-                  onClick={closeMobileMenu}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-              {session && (
-                <>
-                  <span className="mobile-account-name">Signed in as {accountLabel(session)}</span>
-                  <button type="button" className="mobile-page-link mobile-sign-out" onClick={() => { closeMobileMenu(); logout(); }}>
-                    Sign out
-                  </button>
-                </>
-              )}
-            </div>
-          )}
       </nav>
 
       <main className="shell-main">{children}</main>
@@ -375,7 +306,15 @@ export default function AppShell({ children }) {
         </footer>
       )}
 
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className={`bottom-nav${bottomNavCollapsed ? " bottom-nav-collapsed" : ""}`} aria-label="Primary">
+        <button
+          type="button"
+          className="bottom-nav-current"
+          aria-label={`Expand bottom navigation. Current page: ${currentBottomLabel}`}
+          onClick={() => setBottomNavCollapsed(false)}
+        >
+          <span aria-hidden="true">{currentBottomIcon}</span>
+        </button>
         {bottomTabs.map((t) => (
           <NavLink
             key={t.to}
