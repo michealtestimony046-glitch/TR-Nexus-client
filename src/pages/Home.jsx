@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import LegalModal from "../components/LegalModal.jsx";
 import { ServiceCtas, StreakCheckerPreview } from "../components/ServiceCtas.jsx";
+import DashboardPreview from "../components/DashboardPreview.jsx";
 
 /* ─── ALL STYLES (keyframes + responsive) ─────────────────────────────────── */
 const ALL_STYLES = `
@@ -506,7 +507,7 @@ export default function Home() {
         {/* Content */}
         <div className="hero-wrap">
           {/* LEFT — Text */}
-          <div className="hero-text">
+          <div className="hero-text hero-glass-card">
             {/* Live badge */}
             <div style={{ display:"inline-flex", alignItems:"center", gap:8,
               padding:"7px 14px", borderRadius:999,
@@ -524,7 +525,7 @@ export default function Home() {
             </div>
 
             {/* Headline */}
-            <h1 style={{ fontSize:"clamp(40px,5.5vw,72px)", fontWeight:900, lineHeight:1.03,
+            <h1 style={{ fontWeight:900, lineHeight:1.03,
               letterSpacing:"-0.035em", margin:"0 0 22px", color:"#f8fafc",
               animation:"fade-up 0.7s ease 0.1s both" }}>
               Launch Your App<br />
@@ -597,7 +598,7 @@ export default function Home() {
 
           {/* RIGHT — Phone */}
           <div className="hero-phone">
-            <PhoneMockup />
+            <DashboardPreview destination={session ? "/portal" : "/login"} />
           </div>
         </div>
 
@@ -667,7 +668,7 @@ export default function Home() {
           </div>
           <div className="svc-snap-grid">
             {SNAP_CARDS.map((c,i) => (
-              <div key={i}
+              <div key={i} className="home-snap-card"
                 style={{ background:"linear-gradient(145deg,#0c1426,#080d1a)", borderRadius:18,
                   border:"1px solid rgba(56,189,248,0.1)", padding:"28px 24px",
                   transition:"all .3s", cursor:"default", position:"relative", overflow:"hidden" }}

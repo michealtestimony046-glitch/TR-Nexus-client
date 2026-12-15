@@ -211,11 +211,10 @@ export default function AppShell({ children }) {
   const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
 
   return (
-    <div className="shell">
+    <div className={`shell${isHome ? " home-shell" : ""}`}>
       <ChristmasPromoBanner />
       <ChristmasTheme />
-      {!isHome && (
-        <nav className="nav">
+      <nav className="nav">
           <div className="container nav-inner">
             <Brand />
             <div className="nav-links">
@@ -248,8 +247,7 @@ export default function AppShell({ children }) {
               )}
             </div>
           </div>
-        </nav>
-      )}
+      </nav>
 
       <main className="shell-main">{children}</main>
 
