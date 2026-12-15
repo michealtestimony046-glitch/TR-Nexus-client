@@ -170,9 +170,9 @@ export default function AppShell({ children }) {
       }
 
       const delta = currentY - previousY;
-      if (delta > 6 || currentY <= 24) {
+      if (currentY <= 24) {
         setBottomNavCollapsed(false);
-      } else if (delta < -6 && currentY > 24) {
+      } else if (Math.abs(delta) > 6) {
         setBottomNavCollapsed(true);
       }
       previousY = currentY;
