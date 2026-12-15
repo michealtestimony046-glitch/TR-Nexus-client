@@ -206,8 +206,8 @@ const SERVICE_ICONS = {
 
 const AVATAR_COLORS = [
   ["#1e3a5f","#38bdf8"],["#1a2e1a","#4ade80"],["#3b1f1f","#f87171"],
-  ["#2d1f3b","#c084fc"],["#1f2d3b","#60a5fa"],["#3b2d1a","#fb923c"],
-  ["#1a3b2d","#34d399"],["#3b1a2d","#f472b6"],["#1f1f3b","#818cf8"],
+  ["#122d42","#38bdf8"],["#1f2d3b","#60a5fa"],["#3b2d1a","#fb923c"],
+  ["#1a3b2d","#34d399"],["#12303b","#2dd4bf"],["#152c3c","#60a5fa"],
   ["#2d3b1a","#a3e635"],
 ];
 function Avatar({ name, index }) {
@@ -386,7 +386,7 @@ function PhoneMockup() {
           </div>
           <div style={{ height:5, background:"rgba(255,255,255,0.06)", borderRadius:99, overflow:"hidden" }}>
             <div style={{ height:"100%", borderRadius:99,
-              background:"linear-gradient(90deg, #38bdf8, #818cf8)",
+              background:"linear-gradient(90deg, #38bdf8, #60a5fa)",
               animation:"bar-fill 2s cubic-bezier(.4,0,.2,1) 0.5s both",
               boxShadow:"0 0 8px rgba(56,189,248,0.7)" }} />
           </div>
@@ -423,7 +423,7 @@ function PhoneMockup() {
 
         {/* Bottom button */}
         <div style={{ padding:"12px 18px 16px" }}>
-          <div style={{ background:"linear-gradient(135deg,#38bdf8,#818cf8)", borderRadius:12,
+          <div style={{ background:"linear-gradient(135deg,#38bdf8,#60a5fa)", borderRadius:12,
             padding:"10px 0", textAlign:"center", cursor:"pointer",
             boxShadow:"0 4px 16px rgba(56,189,248,0.35)" }}>
             <span style={{ fontSize:12,fontWeight:800,color:"#061018",letterSpacing:"0.02em" }}>
@@ -476,7 +476,7 @@ export default function Home() {
             filter:"blur(50px)", top:"-30%", left:"-15%",
             animation:"blob1 16s ease-in-out infinite" }} />
           <div style={{ position:"absolute", width:800, height:800, borderRadius:"50%",
-            background:"radial-gradient(circle, rgba(129,140,248,0.28) 0%, rgba(129,140,248,0.05) 50%, transparent 70%)",
+            background:"radial-gradient(circle, rgba(56,189,248,0.28) 0%, rgba(56,189,248,0.05) 50%, transparent 70%)",
             filter:"blur(60px)", top:"5%", right:"-10%",
             animation:"blob2 20s ease-in-out infinite" }} />
           <div style={{ position:"absolute", width:700, height:700, borderRadius:"50%",
@@ -529,7 +529,7 @@ export default function Home() {
               letterSpacing:"-0.035em", margin:"0 0 22px", color:"#f8fafc",
               animation:"fade-up 0.7s ease 0.1s both" }}>
               Launch Your App<br />
-              <span style={{ background:"linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #d4af6a 100%)",
+              <span style={{ background:"linear-gradient(135deg, #38bdf8 0%, #60a5fa 50%, #d4af6a 100%)",
                 backgroundSize:"200% 200%", animation:"gradient-text 5s ease infinite",
                 WebkitBackgroundClip:"text", backgroundClip:"text", color:"transparent" }}>
                 With Confidence.
@@ -832,7 +832,7 @@ export default function Home() {
         <div style={{ position:"absolute", inset:0, pointerEvents:"none",
           background:"radial-gradient(ellipse 65% 55% at 50% 0%, rgba(56,189,248,0.14), transparent 65%)" }} />
         <div style={{ position:"absolute", inset:0, pointerEvents:"none",
-          background:"radial-gradient(ellipse 40% 40% at 50% 80%, rgba(129,140,248,0.08), transparent 70%)" }} />
+          background:"radial-gradient(ellipse 40% 40% at 50% 80%, rgba(56,189,248,0.08), transparent 70%)" }} />
         <div style={{ position:"relative", zIndex:1, maxWidth:640, margin:"0 auto" }}>
           <div style={{ display:"inline-flex", alignItems:"center", gap:6,
             padding:"6px 14px", borderRadius:999, marginBottom:28,

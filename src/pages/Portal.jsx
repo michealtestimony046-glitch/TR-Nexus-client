@@ -96,7 +96,7 @@ async function disconnectDiscord() {
 
 const STATUS_CONFIG = {
   active:                 { label: "ACTIVE — Team Notified",   color: "#38bdf8", pulse: true  },
-  "in-analysis":          { label: "IN ANALYSIS",              color: "#a78bfa", pulse: true  },
+  "in-analysis":          { label: "IN ANALYSIS",              color: "#38bdf8", pulse: true  },
   "pending-delivery":     { label: "PENDING DELIVERY",         color: "#ffaa00", pulse: true  },
   completed:              { label: "COMPLETED",                color: "#4ade80", pulse: false },
   "pending-cancellation": { label: "PENDING CANCELLATION",     color: "#ffaa00", pulse: true  },
@@ -233,7 +233,7 @@ function ProjectCard({ project, selected, onClick }) {
         project.status === "cancelled"             ? { borderColor: "#6b728033", opacity: 0.7 } :
         project.status === "pending-delivery"      ? { borderColor: "#ffaa0033" } :
         project.status === "pending-cancellation"  ? { borderColor: "#ffaa0033" } :
-        project.status === "in-analysis"           ? { borderColor: "#a78bfa33" } : {}
+        project.status === "in-analysis"           ? { borderColor: "#38bdf833" } : {}
       }
     >
       <div className="portal-card-top">
@@ -815,8 +815,8 @@ export default function Portal() {
                     <StatsRow project={active} />
                     <TrustBlock />
 
-                    <div style={{ marginTop: 20, padding: "14px 16px", borderRadius: 8, border: "1px solid #5865f244", background: "#5865f211" }}>
-                      <div style={{ color: "#c4b5fd", fontWeight: 800, fontSize: 13 }}>Choose your support chat</div>
+                    <div style={{ marginTop: 20, padding: "14px 16px", borderRadius: 8, border: "1px solid #38bdf844", background: "#38bdf811" }}>
+                      <div style={{ color: "#7dd3fc", fontWeight: 800, fontSize: 13 }}>Choose your support chat</div>
                       <div style={{ color: "#aab4c4", fontSize: 12, margin: "6px 0 10px", lineHeight: 1.45 }}>Continue in a private Discord channel or use the portal chat.</div>
                       {discordPrompt?.id === active.id ? (
                         <div style={{ padding: "10px 12px", borderRadius: 7, background: "#ffffff08", border: "1px solid #ffffff12" }}>

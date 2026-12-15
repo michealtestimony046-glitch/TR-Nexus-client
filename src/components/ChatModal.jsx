@@ -289,7 +289,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
       }} />
       <div style={{
         position: "absolute", width: 400, height: 400, borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(129,140,248,0.07) 0%, transparent 70%)",
+        background: "radial-gradient(circle, rgba(56,189,248,0.07) 0%, transparent 70%)",
         filter: "blur(60px)", bottom: "0%", right: "-10%", pointerEvents: "none",
       }} />
 
@@ -506,7 +506,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
         }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             {[
-              { label: "Photo", icon: <IcoImage />, accept: "image/*", handler: handleImageUpload, color: "rgba(167,139,250,0.15)", border: "rgba(167,139,250,0.25)", iconColor: "#a78bfa" },
+              { label: "Photo", icon: <IcoImage />, accept: "image/*", handler: handleImageUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.25)", iconColor: "#38bdf8" },
               { label: "File", icon: <IcoFile />, accept: "*/*", handler: handleImageUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.2)", iconColor: "#38bdf8" },
               { label: "Audio", icon: <IcoAudio />, accept: "audio/*", handler: handleAudioUpload, color: "rgba(74,222,128,0.1)", border: "rgba(74,222,128,0.2)", iconColor: "#4ade80" },
             ].map((item, i) => (

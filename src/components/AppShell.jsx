@@ -129,6 +129,7 @@ export default function AppShell({ children }) {
   const [chatProjectId,  setChatProjectId ] = useState(null);
   const [setterEnabled, setSetterEnabled] = useState(true);
   const [bottomNavCollapsed, setBottomNavCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -146,7 +147,17 @@ export default function AppShell({ children }) {
   React.useEffect(() => {
     window.scrollTo(0, 0);
     setBottomNavCollapsed(false);
+    setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let previousY = window.scrollY;
@@ -241,6 +252,8 @@ export default function AppShell({ children }) {
   const isHome = location.pathname === "/";
   const bottomTabs = session ? TABS_LOGGED_IN : TABS;
   const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
+  const mobileLinks = [...TABS, ...resourceLinks];
+  const closeMobileMenu = () => setMobileMenuOpen(false);
   const currentBottomPage = [...bottomTabs, ...resourceLinks].find((item) =>
     item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
@@ -255,7 +268,7 @@ export default function AppShell({ children }) {
     <div className={`shell${isHome ? " home-shell" : ""}`}>
       <ChristmasPromoBanner />
       <ChristmasTheme />
-      <nav className="nav">
+      <nav className={`nav${mobileMenuOpen ? " mobile-nav-menu-open" : ""}`}>
           <div className="container nav-inner">
             <Brand />
             <div className="nav-links">
@@ -287,7 +300,43 @@ export default function AppShell({ children }) {
                 <NavLink to="/services" className="nav-cta">Choose a service</NavLink>
               )}
             </div>
+            <div className="mobile-nav-actions">
+              <NavLink to="/services" className="mobile-nav-service" onClick={closeMobileMenu}>Choose a service</NavLink>
+              <button
+                type="button"
+                className="mobile-menu-toggle"
+                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-page-menu"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                <span /><span /><span />
+              </button>
+            </div>
           </div>
+          {mobileMenuOpen && (
+            <div className="mobile-page-menu" id="mobile-page-menu" aria-label="All pages">
+              {mobileLinks.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `mobile-page-link${isActive ? " active" : ""}`}
+                  onClick={closeMobileMenu}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+              {session && (
+                <>
+                  <span className="mobile-account-name">Signed in as {accountLabel(session)}</span>
+                  <button type="button" className="mobile-page-link mobile-sign-out" onClick={() => { closeMobileMenu(); logout(); }}>
+                    Sign out
+                  </button>
+                </>
+              )}
+            </div>
+          )}
       </nav>
 
       <main className="shell-main">{children}</main>

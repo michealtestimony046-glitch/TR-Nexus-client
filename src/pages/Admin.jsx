@@ -40,7 +40,7 @@ function timeAgo(iso) {
 function StatusBadge({ status }) {
   const map = {
     active:                 { label: "ACTIVE",           color: "#38bdf8" },
-    "in-analysis":          { label: "IN ANALYSIS",      color: "#a78bfa" },
+    "in-analysis":          { label: "IN ANALYSIS",      color: "#38bdf8" },
     "pending-delivery":     { label: "PENDING DELIVERY", color: "#ffaa00" },
     completed:              { label: "COMPLETED",        color: "#4ade80" },
     "pending-cancellation": { label: "PENDING CANCEL",   color: "#ff6b6b" },
@@ -799,7 +799,7 @@ export default function Admin() {
               {[
                 { label: "Total",    value: counts.all,               color: "#fff" },
                 { label: "Active",   value: counts.active,            color: "#38bdf8" },
-                { label: "Analysis", value: counts["in-analysis"],    color: "#a78bfa" },
+                { label: "Analysis", value: counts["in-analysis"],    color: "#38bdf8" },
                 { label: "Delivery", value: counts["pending-delivery"],color: "#ffaa00" },
                 { label: "Done",     value: counts.completed,         color: "#4ade80" },
                 { label: "Pending$", value: counts["pending-payments"],color: "#38bdf8" },
@@ -953,8 +953,8 @@ export default function Admin() {
                             <button onClick={() => updateStatus(p.id, "in-analysis")} disabled={updating === p.id}
                               style={{
                                 padding: "6px 11px", borderRadius: 7, fontSize: 11, fontWeight: 700,
-                                border: "1px solid #a78bfa33", background: "#a78bfa0d",
-                                color: "#a78bfa", cursor: "pointer", opacity: updating === p.id ? 0.5 : 1,
+                                border: "1px solid #38bdf833", background: "#38bdf80d",
+                                color: "#38bdf8", cursor: "pointer", opacity: updating === p.id ? 0.5 : 1,
                               }}>
                               ▶ Analyse
                             </button>
