@@ -96,7 +96,7 @@ function ArticlePage({ article }) {
     <header className="article-header"><div className="blog-kicker">{article.category}</div><h1>{article.title}</h1><p className="article-dek">{article.description}</p><div className="article-byline"><span>By <strong>{article.author}</strong></span><span>Published {article.published}</span><span>Updated {article.updated}</span><span>{article.readingTime}</span></div></header>
     <div className="article-layout"><aside className="article-toc" aria-label="Table of contents"><div className="toc-label">On this page</div><ol>{headings.map((heading) => <li className={heading.level === 3 ? "toc-sub" : ""} key={heading.text}><a href={`#${slugify(heading.text)}`}>{heading.text}</a></li>)}</ol></aside><main><ArticleContent markdown={article.content} /></main></div>
     {related.length > 0 && <section className="related-articles" aria-labelledby="related-title"><div className="blog-list-heading"><h2 id="related-title">Related articles</h2></div><div className="blog-grid">{related.map((item) => <Link className="blog-card" to={`/blog/${item.slug}`} key={item.slug}><div className="blog-kicker">{item.category}</div><h3>{item.title}</h3><p>{item.excerpt}</p></Link>)}</div></section>}
-    <div className="article-footer"><Link to="/services">Explore T/R Labs testing services →</Link><Link to="/blog">Back to all guides</Link></div>
+    <div className="article-footer"><Link to="/blog">Back to all guides</Link></div>
   </div></section>;
 }
 
