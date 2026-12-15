@@ -1,101 +1,137 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useMemo } from "react";
+import { Link, useParams } from "react-router-dom";
+import articleMarkdown from "../content/google-play-closed-testing-requirements.md?raw";
 
-const GOOGLE_REQUIREMENTS = "https://support.google.com/googleplay/android-developer/answer/14151465?hl=en";
-const VIDEO_URL = "https://youtu.be/luJyBm835-w";
+const SITE_URL = "https://portal.trlabs.tech";
+const ARTICLE = {
+  slug: "google-play-closed-testing-requirements",
+  title: "Google Play Closed Testing Requirements: 12 Testers, 14 Days & Production Access",
+  excerpt: "A practical guide to Google's 12-tester, 14-day closed testing requirement, tester engagement, production access preparation, and common misunderstandings.",
+  description: "Learn how Google's 12-tester, 14-day closed testing requirement works, how to organize participation, and what to prepare before requesting production access.",
+  author: "T/R Labs",
+  published: "2026-12-15",
+  updated: "2026-12-15",
+  category: "Google Play Closed Testing",
+  readingTime: "9 min read",
+  keywords: ["Google Play closed testing", "12 testers 14 days", "production access", "Android app testing"],
+  canonical: `${SITE_URL}/blog/google-play-closed-testing-requirements`,
+  content: articleMarkdown,
+};
+
+const ARTICLES = [ARTICLE];
+const HEADING_RE = /^(#{2,3})\s+(.+)$/;
+
+function slugify(value) {
+  return value.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
+}
+
+function inlineMarkdown(value) {
+  const tokens = [];
+  const stash = (node) => `\u0000${tokens.push(node) - 1}\u0000`;
+  let text = value.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => stash(<a href={href} target="_blank" rel="noopener noreferrer" key={href}>{label}</a>));
+  text = text.replace(/\*\*([^*]+)\*\*/g, (_, content) => stash(<strong key={content}>{content}</strong>));
+  text = text.replace(/\*([^*]+)\*/g, (_, content) => stash(<em key={content}>{content}</em>));
+  return text.split(/(\u0000\d+\u0000)/g).map((part, index) => {
+    const match = part.match(/^\u0000(\d+)\u0000$/);
+    return match ? React.cloneElement(tokens[Number(match[1])], { key: index }) : part;
+  });
+}
+
+function parseMarkdown(markdown) {
+  const lines = markdown.replace(/\r/g, "").split("\n");
+  const blocks = [];
+  let paragraph = [];
+  let list = [];
+  const flushParagraph = () => { if (paragraph.length) { blocks.push({ type: "p", text: paragraph.join(" ") }); paragraph = []; } };
+  const flushList = () => { if (list.length) { blocks.push({ type: "list", items: list }); list = []; } };
+
+  for (const line of lines) {
+    if (!line.trim()) { flushParagraph(); flushList(); continue; }
+    if (/^\*Updated:/.test(line)) { flushParagraph(); flushList(); continue; }
+    if (/^#\s+/.test(line)) { flushParagraph(); flushList(); if (blocks.length === 0) continue; }
+    const heading = line.match(HEADING_RE);
+    if (heading) { flushParagraph(); flushList(); blocks.push({ type: "heading", level: heading[1].length, text: heading[2] }); continue; }
+    if (/^[-*]\s+/.test(line) || /^- \[[ xX]\]\s+/.test(line)) { flushParagraph(); const checked = /^- \[[xX]\]/.test(line); list.push({ text: line.replace(/^- (?:\[[ xX]\]\s+)?/, ""), checked }); continue; }
+    if (/^\*[^*].*\*$/.test(line)) { flushParagraph(); flushList(); blocks.push({ type: "note", text: line.slice(1, -1) }); continue; }
+    flushList(); paragraph.push(line.trim());
+  }
+  flushParagraph(); flushList();
+  return blocks;
+}
+
+function useSeo({ title, description, canonical, article = false, published, updated }) {
+  useEffect(() => {
+    document.title = title;
+    const values = {
+      description,
+      "og:title": title,
+      "og:description": description,
+      "og:type": article ? "article" : "website",
+      "og:url": canonical,
+      "og:image": `${SITE_URL}/og-image.png?v=2`,
+      "twitter:card": "summary_large_image",
+      "twitter:title": title,
+      "twitter:description": description,
+      "twitter:image": `${SITE_URL}/og-image.png?v=2`,
+    };
+    for (const [key, content] of Object.entries(values)) {
+      const attr = key.startsWith("og:") ? "property" : "name";
+      let tag = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!tag) { tag = document.createElement("meta"); tag.setAttribute(attr, key); document.head.appendChild(tag); }
+      tag.content = content;
+    }
+    let canonicalTag = document.querySelector('link[rel="canonical"]');
+    if (!canonicalTag) { canonicalTag = document.createElement("link"); canonicalTag.rel = "canonical"; document.head.appendChild(canonicalTag); }
+    canonicalTag.href = canonical;
+    const scripts = [];
+    if (article) {
+      const jsonLd = [
+        { "@context": "https://schema.org", "@type": "Organization", name: "T/R Labs", url: SITE_URL, logo: `${SITE_URL}/logo.png` },
+        { "@context": "https://schema.org", "@type": "BlogPosting", headline: title, description, url: canonical, mainEntityOfPage: canonical, datePublished: published, dateModified: updated, author: { "@type": "Organization", name: "T/R Labs", url: SITE_URL }, publisher: { "@type": "Organization", name: "T/R Labs", url: SITE_URL, logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` } }, image: `${SITE_URL}/og-image.png?v=2` },
+        { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: SITE_URL }, { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_URL}/blog` }, { "@type": "ListItem", position: 3, name: title, item: canonical }] },
+      ];
+      jsonLd.forEach((data) => { const script = document.createElement("script"); script.type = "application/ld+json"; script.textContent = JSON.stringify(data); document.head.appendChild(script); scripts.push(script); });
+    }
+    return () => scripts.forEach((script) => script.remove());
+  }, [title, description, canonical, article, published, updated]);
+}
+
+function BlogHome() {
+  useSeo({ title: "T/R Labs Blog | Google Play Testing Guides", description: "Practical guides about Google Play Closed Testing, Android app testing, tester coordination, and launch preparation from T/R Labs.", canonical: `${SITE_URL}/blog` });
+  return <section className="blog-page page-pad-top"><div className="container">
+    <header className="blog-hero"><div className="section-tag">// T/R Labs — Technical publication</div><h1>T/R Labs <span>Blog</span></h1><p>Practical guides about Google Play Closed Testing, mobile app testing, and the work that makes launch preparation easier to manage.</p></header>
+    <div className="blog-featured-label">Featured article</div>
+    <Link className="blog-featured" to={`/blog/${ARTICLE.slug}`}><div><div className="blog-kicker">{ARTICLE.category}</div><h2>{ARTICLE.title}</h2><p>{ARTICLE.excerpt}</p><div className="blog-card-meta"><span>{ARTICLE.published}</span><span>{ARTICLE.readingTime}</span></div></div><span className="blog-arrow" aria-hidden="true">↗</span></Link>
+    <div className="blog-list-heading"><h2>Latest guides</h2><span>{ARTICLES.length} published article</span></div>
+    <div className="blog-grid">{ARTICLES.map((article) => <Link className="blog-card" to={`/blog/${article.slug}`} key={article.slug}><div className="blog-kicker">{article.category}</div><h3>{article.title}</h3><p>{article.excerpt}</p><div className="blog-card-meta"><span>{article.published}</span><span>{article.readingTime}</span></div></Link>)}</div>
+  </div></section>;
+}
+
+function ArticleContent({ markdown }) {
+  const blocks = useMemo(() => parseMarkdown(markdown), [markdown]);
+  return <div className="article-prose">{blocks.map((block, index) => {
+    if (block.type === "heading") { const Tag = block.level === 3 ? "h3" : "h2"; return <Tag id={slugify(block.text)} key={index}>{inlineMarkdown(block.text)}</Tag>; }
+    if (block.type === "list") return <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item.checked && <span className="checkmark" aria-hidden="true">✓</span>}{inlineMarkdown(item.text)}</li>)}</ul>;
+    if (block.type === "note") return <p className="article-note" key={index}>{inlineMarkdown(block.text)}</p>;
+    return <p key={index}>{inlineMarkdown(block.text)}</p>;
+  })}</div>;
+}
+
+function ArticlePage() {
+  const { slug } = useParams();
+  const article = ARTICLES.find((item) => item.slug === slug);
+  if (!article) return <section className="editorial-page page-pad-top"><div className="container"><h1>Article not found</h1><Link className="btn btn-ghost" to="/blog">Back to the blog</Link></div></section>;
+  useSeo({ title: `${article.title} | T/R Labs`, description: article.description, canonical: article.canonical, article: true, published: article.published, updated: article.updated });
+  const headings = parseMarkdown(article.content).filter((block) => block.type === "heading");
+  return <section className="article-page page-pad-top"><div className="container">
+    <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/blog">Blog</Link><span>/</span><span aria-current="page">{article.category}</span></nav>
+    <header className="article-header"><div className="blog-kicker">{article.category}</div><h1>{article.title}</h1><p className="article-dek">{article.description}</p><div className="article-byline"><span>By <strong>{article.author}</strong></span><span>Published {article.published}</span><span>Updated {article.updated}</span><span>{article.readingTime}</span></div></header>
+    <div className="article-layout"><aside className="article-toc" aria-label="Table of contents"><div className="toc-label">On this page</div><ol>{headings.map((heading) => <li className={heading.level === 3 ? "toc-sub" : ""} key={heading.text}><a href={`#${slugify(heading.text)}`}>{heading.text}</a></li>)}</ol></aside><main><ArticleContent markdown={article.content} /></main></div>
+    <div className="article-footer"><Link to="/services">Explore T/R Labs testing services →</Link><Link to="/blog">Back to all guides</Link></div>
+  </div></section>;
+}
 
 export default function Blog() {
-  return (
-    <section className="editorial-page page-pad-top">
-      <div className="container">
-        <header className="editorial-hero">
-          <div className="section-tag">// T&amp;R Labs — Field Notes</div>
-          <h1>Practical launch notes<br /><span>for teams getting ready to ship.</span></h1>
-          <p>
-            Clear guidance on Play testing, tester coordination, and release readiness—without confusing a testing threshold with a promise of approval.
-          </p>
-          <div className="editorial-actions">
-            <Link className="btn btn-primary" to="/services">Compare testing packages</Link>
-            <Link className="btn btn-ghost" to="/faq">Browse the FAQ</Link>
-          </div>
-        </header>
-
-        <div className="resource-layout">
-          <div className="resource-articles">
-            <article className="resource-article" id="12-testers-14-days">
-              <div className="resource-meta">PLAY CONSOLE · THE REQUIREMENT</div>
-              <h2>What the 12 testers and 14 days actually mean</h2>
-              <p>
-                For personal Play Console accounts created after November 13, 2023, Google requires a closed test with at least 12 testers who have each been opted in continuously for at least 14 days before the developer can apply for production access. At application time, the qualifying 14-day periods must be true for at least 12 people.
-              </p>
-              <p>
-                That is why a tester list alone is not enough. You need to know who opted in, whether they have remained opted in, and when 12 people have each completed the required period. Google may also request more testing if participation or engagement is not sufficient.
-              </p>
-              <a className="inline-source" href={GOOGLE_REQUIREMENTS} target="_blank" rel="noopener noreferrer">Check Google Play’s current requirements ↗</a>
-            </article>
-
-            <article className="resource-article" id="staggered-recruitment">
-              <div className="resource-meta">COHORT PLANNING · TIMELINE</div>
-              <h2>Why finding testers one at a time can stretch the schedule</h2>
-              <p>
-                Recruiting two people today, a few more tomorrow, and the rest later can feel like steady progress. It does build the group. But each new tester starts their own continuous opt-in period when they join, so the date when 12 people are all qualified can move later as the last participants come in.
-              </p>
-              <p>
-                An early tester does not lose their elapsed days just because the group is still growing. The delay comes from waiting for enough people to have their own full 14-day period at the same time. Organizing a complete cohort promptly can make the start easier to track and reduce the amount of chasing and calendar math for the developer.
-              </p>
-              <p>
-                T&amp;R Labs coordinates the tester group and follow-up as part of the selected package. Developers still need to provide a working test track and follow the current instructions in Play Console.
-              </p>
-            </article>
-
-            <article className="resource-article" id="tester-dropouts">
-              <div className="resource-meta">COHORT CARE · CONTINUITY</div>
-              <h2>When a tester drops out, focus on the qualifying count</h2>
-              <p>
-                A dropout can put a test at risk, but it is not accurate to say that every dropout automatically erases the entire group’s progress. The useful question is whether at least 12 testers still meet Google’s continuous opt-in requirement when you are ready to apply.
-              </p>
-              <p>
-                A replacement can help restore the group, but that person needs their own uninterrupted qualifying period. Prompt follow-up matters because a late replacement may push out the date when 12 people qualify together. That is one reason founders often prefer to have someone coordinate reminders, check participation, and help respond when a tester disappears.
-              </p>
-              <p>
-                For Google Play testing engagements, T&amp;R Labs guarantees continued tester coordination and further testing cycles when needed until the app is published. Google independently decides production access, approval, and review timing; our guarantee is continued testing support, not control over Google's decision.
-              </p>
-              <a className="inline-source" href={GOOGLE_REQUIREMENTS} target="_blank" rel="noopener noreferrer">See Google’s testing and application guidance ↗</a>
-            </article>
-          </div>
-
-          <aside className="resource-aside">
-            <div className="video-card">
-              <div className="resource-meta">EXTERNAL VIDEO · THIRD-PARTY WALKTHROUGH</div>
-              <h2>Closed-testing setup walkthrough</h2>
-              <div className="video-frame">
-                <iframe
-                  src="https://www.youtube-nocookie.com/embed/luJyBm835-w"
-                  title="Third-party walkthrough for setting up Google Play closed testing"
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              </div>
-              <p>
-                This is the YouTube video supplied by T&amp;R Labs. It is an external AppTesterHub walkthrough, not a T&amp;R training video. Play Console screens and third-party workflows can change; verify current requirements and steps with Google before acting.
-              </p>
-              <a className="inline-source" href={VIDEO_URL} target="_blank" rel="noopener noreferrer">Open the video on YouTube ↗</a>
-              <a className="inline-source" href={GOOGLE_REQUIREMENTS} target="_blank" rel="noopener noreferrer">Official Google Play Help ↗</a>
-            </div>
-
-            <div className="support-commitment">
-              <div className="section-tag">// T&amp;R Support</div>
-              <h2>Guidance through the publication process.</h2>
-              <p>
-                We help coordinate testers and testing-related next steps. Google remains the decision-maker for production access and app approval, so no testing provider can promise that outcome.
-              </p>
-              <Link to="/contact">Ask us a question →</Link>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </section>
-  );
+  const { slug } = useParams();
+  return slug ? <ArticlePage /> : <BlogHome />;
 }

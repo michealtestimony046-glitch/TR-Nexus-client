@@ -94,6 +94,7 @@ export default function App() {
             <Route path="/services" element={<Services />} />
             <Route path="/faq" element={<FAQ />} />
             <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<Blog />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/streak-checker" element={<StreakChecker />} />
             <Route path="/my-tests" element={<StreakChecker />} />
