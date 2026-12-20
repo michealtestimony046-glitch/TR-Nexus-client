@@ -18,7 +18,9 @@ import {
   markMessageRead,
   saveProjectDiscordTicket,
   saveAccountReferralCodeOnce,
+  getDatabase,
 } from "../store.js";
+import { canonicalFileMessage, isChatAttachmentAvailable, validateMessagePayload } from "../chat-message-validation.js";
 import {
   createWhopClient,
   createWhopCheckoutConfigurationInput,
@@ -613,12 +615,14 @@ router.post("/:id/messages", async (req, res) => {
     }
 
     const { type, content, senderName, sender } = req.body || {};
-    if (!type || !content) {
-      return res.json({ ok: false, error: "Missing message fields." });
-    }
-
-    if (type === "image" && typeof content === "string" && content.length > 5_000_000) {
-      return res.json({ ok: false, error: "Image too large. Please compress or use a smaller image." });
+    const validation = validateMessagePayload(type, content);
+    if (!validation.ok) return res.status(400).json({ ok: false, error: validation.error });
+    let safeContent = content;
+    if (type === "file") {
+      const rows = await getDatabase() `SELECT id, project_id, filename, mime, size, visible_to_client FROM project_files WHERE id=${Number(validation.fileId)} AND project_id=${req.params.id} AND visible_to_client=true LIMIT 1`;
+      const file = rows[0];
+      if (!isChatAttachmentAvailable(file, req.params.id)) return res.status(404).json({ ok: false, error: "Attachment not found." });
+      safeContent = canonicalFileMessage(file);
     }
 
     const message = {
@@ -626,7 +630,7 @@ router.post("/:id/messages", async (req, res) => {
       sender: admin ? "admin" : "client",
       senderName: admin ? "T&R Labs Team" : (senderName || user.name || "Client"),
       type,
-      content,
+      content: safeContent,
       timestamp: new Date().toISOString(),
       read: false,
     };

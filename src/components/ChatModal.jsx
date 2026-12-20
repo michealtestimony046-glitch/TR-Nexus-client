@@ -116,6 +116,24 @@ const IcoCheck = () => (
   </svg>
 );
 
+function R2ChatAttachment({ projectId, message }) {
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const meta = (() => { try { return JSON.parse(message.content || "{}"); } catch { return {}; } })();
+  useEffect(() => {
+    const token = getSession()?.token;
+    if (!meta.fileId || !token) { setFailed(true); return; }
+    let live = true;
+    fetch(`${apiBase}/api/project-onboarding/${encodeURIComponent(projectId)}/files/${encodeURIComponent(meta.fileId)}/download`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async response => { const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || "Download unavailable."); if (live) setUrl(data.url); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [projectId, meta.fileId]);
+  if (!url) return <div style={{fontSize:12,color:failed?"#ffaaaa":"#789",padding:8}}>{failed?"Attachment unavailable":"Loading secure attachment…"}</div>;
+  if (meta.mime?.startsWith("image/")) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={meta.filename||"Project attachment"} style={{maxWidth:"100%",borderRadius:12,display:"block",maxHeight:280}}/></a>;
+  return <a href={url} target="_blank" rel="noreferrer" style={{display:"flex",gap:9,alignItems:"center",color:"inherit",textDecoration:"none",minWidth:170}}><IcoFile/><span><strong style={{display:"block",fontSize:12,overflowWrap:"anywhere"}}>{meta.filename||"Project file"}</strong><small style={{opacity:.65,fontSize:10}}>Secure download · {Math.ceil((meta.size||0)/1024)} KB</small></span></a>;
+}
+
 export default function ChatModal({ projectId, messages, setMessages, onClose }) {
   const [text, setText]               = useState("");
   const [sending, setSending]         = useState(false);
@@ -123,6 +141,8 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
   const [recording, setRecording]     = useState(false);
   const [recordSecs, setRecordSecs]   = useState(0);
   const [showCalendly, setShowCalendly] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [attachError, setAttachError] = useState("");
 
   const messagesEndRef  = useRef(null);
   const fileInputRef    = useRef(null);
@@ -151,31 +171,49 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
     setSending(false);
   }
 
-  async function handleImageUpload(e) {
+  async function handleFileUpload(e) {
     const file = e.target.files?.[0];
     if (!file || !session) return;
     setSending(true);
     setShowAttach(false);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const res = await sendMessage(projectId, "image", reader.result, session.name);
-      if (res.ok) setMessages(prev => [...prev, res.message]);
-      setSending(false);
-    };
-    reader.readAsDataURL(file);
+    setAttachError("");
+    const allowed={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",pdf:"application/pdf",csv:"text/csv",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",txt:"text/plain"};
+    const ext=file.name.split(".").pop()?.toLowerCase();
+    try {
+      if(!allowed[ext]) throw new Error("This file type isn't allowed. Choose PNG, JPG, WEBP, PDF, CSV, DOCX or TXT.");
+      if(file.size>10*1024*1024) throw new Error("Files must be 10 MB or smaller.");
+      if(file.type&&file.type!==allowed[ext]) throw new Error("The file type does not match its extension.");
+      const token=session.token;
+      const prepRes=await fetch(`${apiBase}/api/project-onboarding/${encodeURIComponent(projectId)}/files/prepare`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({filename:file.name,mime:allowed[ext],size:file.size,kind:allowed[ext].startsWith("image/")?"screenshot":"client_upload"})});
+      const prep=await prepRes.json();if(!prepRes.ok||!prep.ok)throw new Error(prep.error||"Could not prepare secure upload.");
+      await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",prep.uploadUrl);xhr.setRequestHeader("Content-Type",allowed[ext]);xhr.upload.onprogress=event=>{if(event.lengthComputable)setUploadProgress(Math.max(1,Math.min(95,Math.round(event.loaded/event.total*90))))};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Secure upload failed. Please retry."));xhr.onerror=()=>reject(new Error("Network error during upload. Please retry."));xhr.send(file)});
+      const completeRes=await fetch(`${apiBase}/api/project-onboarding/${encodeURIComponent(projectId)}/files/complete`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({storageKey:prep.storageKey,filename:prep.filename||file.name,mime:prep.mime||allowed[ext],size:prep.size||file.size,kind:allowed[ext].startsWith("image/")?"screenshot":"client_upload"})});
+      const complete=await completeRes.json();if(!completeRes.ok||!complete.ok)throw new Error(complete.error||"Upload verification failed.");setUploadProgress(100);
+      const msg=await sendMessage(projectId,"file",JSON.stringify({fileId:complete.file.id,filename:complete.file.filename,mime:complete.file.mime,size:complete.file.size}),session.name);
+      if(!msg.ok)throw new Error(msg.error||"The file uploaded, but the chat message could not be sent.");setMessages(prev=>[...prev,msg.message]);
+    } catch(error) { setAttachError(error.message||"Attachment upload failed."); }
+    finally { setSending(false); setTimeout(()=>setUploadProgress(0),900); if(fileInputRef.current)fileInputRef.current.value=""; }
   }
 
   async function handleAudioUpload(e) {
     const file = e.target.files?.[0];
     if (!file || !session) return;
+    if (!file.type.startsWith("audio/") || file.size > 1_048_576) {
+      setAttachError("Choose a valid audio file under 1 MB.");
+      e.target.value = "";
+      return;
+    }
     setSending(true);
     setShowAttach(false);
+    setAttachError("");
     const reader = new FileReader();
     reader.onload = async () => {
       const res = await sendMessage(projectId, "audio", reader.result, session.name);
       if (res.ok) setMessages(prev => [...prev, res.message]);
+      else setAttachError(res.error || "The audio attachment could not be sent.");
       setSending(false);
     };
+    reader.onerror = () => { setAttachError("Could not read that audio file."); setSending(false); };
     reader.readAsDataURL(file);
   }
 
@@ -216,12 +254,19 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
       rec.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(chunks, { type: actualMimeType });
+        if (!blob.type.startsWith("audio/") || blob.size > 1_048_576) {
+          setAttachError("Voice recordings must be valid audio under 1 MB. Record a shorter clip and try again.");
+          setSending(false);
+          return;
+        }
         const reader = new FileReader();
         reader.onload = async () => {
           const res = await sendMessage(projectId, "voice", reader.result, session.name);
           if (res.ok) setMessages(prev => [...prev, res.message]);
+          else setAttachError(res.error || "The voice recording could not be sent.");
           setSending(false);
         };
+        reader.onerror = () => { setAttachError("Could not read the voice recording."); setSending(false); };
         reader.readAsDataURL(blob);
       };
       rec.start();
@@ -444,6 +489,7 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
                       style={{ maxWidth: "100%", borderRadius: 14, display: "block", maxHeight: 280 }}
                     />
                   )}
+                  {msg.type === "file" && <R2ChatAttachment projectId={projectId} message={msg} />}
                   {(msg.type === "voice" || msg.type === "audio") && (
                     <div style={{
                       display: "flex", alignItems: "center", gap: 10,
@@ -506,8 +552,8 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
         }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             {[
-              { label: "Photo", icon: <IcoImage />, accept: "image/*", handler: handleImageUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.25)", iconColor: "#38bdf8" },
-              { label: "File", icon: <IcoFile />, accept: "*/*", handler: handleImageUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.2)", iconColor: "#38bdf8" },
+              { label: "Photo", icon: <IcoImage />, accept: "image/png,image/jpeg,image/webp", capture: "environment", handler: handleFileUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.25)", iconColor: "#38bdf8" },
+              { label: "File", icon: <IcoFile />, accept: ".png,.jpg,.webp,.pdf,.csv,.docx,.txt", handler: handleFileUpload, color: "rgba(56,189,248,0.1)", border: "rgba(56,189,248,0.2)", iconColor: "#38bdf8" },
               { label: "Audio", icon: <IcoAudio />, accept: "audio/*", handler: handleAudioUpload, color: "rgba(74,222,128,0.1)", border: "rgba(74,222,128,0.2)", iconColor: "#4ade80" },
             ].map((item, i) => (
               <label key={i} style={{ cursor: "pointer" }}>
@@ -532,12 +578,15 @@ export default function ChatModal({ projectId, messages, setMessages, onClose })
                 <input
                   type="file"
                   accept={item.accept}
+                  capture={item.capture}
                   onChange={item.handler}
                   style={{ display: "none" }}
                 />
               </label>
             ))}
           </div>
+
+          {(attachError || uploadProgress > 0) && <div role={attachError ? "alert" : "status"} style={{marginTop:10,color:attachError?"#ffaaaa":"#83e3f8",fontSize:11}}>{attachError || `Uploading securely… ${uploadProgress}%`}</div>}
 
           <button
             onClick={() => setShowAttach(false)}

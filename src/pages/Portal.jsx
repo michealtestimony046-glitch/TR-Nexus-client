@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getSession, apiBase } from "../auth.js";
 import ChatModal from "../components/ChatModal.jsx";
+import ClientTestingDashboard from "../components/ClientTestingDashboard.jsx";
 import { getProjectTiming } from "../project-timing.js";
 
 async function fetchProjects() {
@@ -805,6 +806,12 @@ export default function Portal() {
                   </div>
                   <StatusBadge status={active.status} large />
                 </div>
+
+                <ClientTestingDashboard
+                  project={active}
+                  onChat={() => setShowChatModal(true)}
+                  onFeedbackSubmitted={(rating) => setProjects((prev) => prev.map((p) => p.id === active.id ? { ...p, feedback: { rating, comment: "" } } : p))}
+                />
 
                 <div className="portal-detail-grid">
                   <div className="portal-detail-left">

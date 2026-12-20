@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { apiBase } from "../auth.js";
 import Setters from "./Setters.jsx";
+import ProjectOnboardingAdmin, { ProjectOnboardingSettings } from "../components/ProjectOnboardingAdmin.jsx";
 
 const ADMIN_KEY = "tr_admin_session";
 
@@ -35,6 +36,16 @@ function timeAgo(iso) {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
+}
+
+function AdminFileAttachment({ projectId, message, adminPw }) {
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const meta = (() => { try { return JSON.parse(message.content || "{}"); } catch { return {}; } })();
+  useEffect(() => { let live=true; fetch(`${apiBase}/api/project-onboarding/${encodeURIComponent(projectId)}/files/${encodeURIComponent(meta.fileId)}/download`,{headers:{"x-admin-key":adminPw}}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw new Error();if(live)setUrl(d.url)}).catch(()=>{if(live)setFailed(true)});return()=>{live=false}; },[projectId,meta.fileId,adminPw]);
+  if(!url)return <div style={{fontSize:11,color:failed?"#ffaaaa":"#789"}}>{failed?"Attachment unavailable":"Loading secure attachment…"}</div>;
+  if(meta.mime?.startsWith("image/"))return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={meta.filename||"Project attachment"} style={{maxWidth:"100%",maxHeight:220,borderRadius:9,display:"block"}}/></a>;
+  return <a href={url} target="_blank" rel="noreferrer" style={{color:"inherit",fontSize:12,overflowWrap:"anywhere"}}>▤ {meta.filename||"Project file"} · Download</a>;
 }
 
 function StatusBadge({ status }) {
@@ -269,26 +280,14 @@ function MessagesPanel({ projects, adminPw }) {
     const file = e.target.files?.[0];
     if (!file || !selected) return;
     setSending(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const res = await fetch(`${apiBase}/api/projects/${selected}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-admin-key": adminPw },
-          body: JSON.stringify({
-            type: "image", content: reader.result,
-            senderName: "T&R Labs Team", sender: "admin",
-          }),
-        });
-        const data = await res.json();
-        if (data.ok && data.message) {
-          knownIds.current.add(data.message.id);
-          setMessages(prev => [...prev, data.message]);
-        }
-      } catch (e) { console.error(e); }
-      setSending(false);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const allowed={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",pdf:"application/pdf",csv:"text/csv",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",txt:"text/plain"};
+      const ext=file.name.split(".").pop()?.toLowerCase();if(!allowed[ext])throw new Error("Choose PNG, JPG, WEBP, PDF, CSV, DOCX or TXT.");if(file.size>10*1024*1024)throw new Error("Files must be 10 MB or smaller.");if(file.type&&file.type!==allowed[ext])throw new Error("File type does not match its extension.");
+      const root=`${apiBase}/api/project-onboarding/${encodeURIComponent(selected)}`;const prepRes=await fetch(`${root}/files/prepare`,{method:"POST",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({filename:file.name,mime:allowed[ext],size:file.size,kind:allowed[ext].startsWith("image/")?"screenshot":"other"})});const prep=await prepRes.json();if(!prepRes.ok||!prep.ok)throw new Error(prep.error||"Could not prepare upload.");
+      await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",prep.uploadUrl);xhr.setRequestHeader("Content-Type",allowed[ext]);xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Secure upload failed."));xhr.onerror=()=>reject(new Error("Upload connection failed."));xhr.send(file)});
+      const saveRes=await fetch(`${root}/files/complete`,{method:"POST",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({storageKey:prep.storageKey,filename:prep.filename||file.name,mime:prep.mime||allowed[ext],size:prep.size||file.size,kind:allowed[ext].startsWith("image/")?"screenshot":"other"})});const saved=await saveRes.json();if(!saveRes.ok||!saved.ok)throw new Error(saved.error||"Upload verification failed.");
+      const res=await fetch(`${apiBase}/api/projects/${selected}/messages`,{method:"POST",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({type:"file",content:JSON.stringify({fileId:saved.file.id,filename:saved.file.filename,mime:saved.file.mime,size:saved.file.size}),senderName:"T&R Labs Team",sender:"admin"})});const data=await res.json();if(!res.ok||!data.ok)throw new Error(data.error||"File uploaded but chat message failed.");knownIds.current.add(data.message.id);setMessages(prev=>[...prev,data.message]);
+    }catch(e){window.alert(e.message||"Attachment upload failed.")}finally{setSending(false);if(fileRef.current)fileRef.current.value=""}
   }
 
   const selectedProject = projectList.find(p => p.id === selected);
@@ -454,6 +453,8 @@ function MessagesPanel({ projects, adminPw }) {
                           maxWidth: "100%", borderRadius: 10,
                           display: "block", maxHeight: 220,
                         }}/>
+                      ) : msg.type === "file" ? (
+                        <AdminFileAttachment projectId={selected} message={msg} adminPw={adminPw} />
                       ) : (
                         <div style={{ wordBreak: "break-word" }}>{msg.content}</div>
                       )}
@@ -494,7 +495,7 @@ function MessagesPanel({ projects, adminPw }) {
               >
                 📎
               </button>
-              <input ref={fileRef} type="file" accept="image/*" onChange={handleImageSend} style={{ display: "none" }}/>
+              <input ref={fileRef} type="file" accept=".png,.jpg,.webp,.pdf,.csv,.docx,.txt" capture="environment" onChange={handleImageSend} style={{ display: "none" }}/>
 
               <textarea
                 value={text}
@@ -622,6 +623,7 @@ export default function Admin() {
   const [expandedPayment,  setExpandedPayment ] = useState(null);
   const [expandedFeedback, setExpandedFeedback] = useState(null);
   const [testingProject, setTestingProject] = useState(null);
+  const [onboardingProject, setOnboardingProject] = useState(null);
   const [activeTab,        setActiveTab       ] = useState("projects");
   const [search,           setSearch          ] = useState("");
   const [mobileMenu,       setMobileMenu      ] = useState(false);
@@ -775,6 +777,7 @@ export default function Admin() {
   const TABS = [
     { id: "projects", label: "Projects", count: counts.all },
     { id: "messages", label: "Messages", count: null },
+    { id: "settings", label: "Settings", count: null },
     ...(setterConfigLoaded && setterEnabled ? [{ id: "setters", label: "Setters", count: newSetterApplications }] : []),
   ];
 
@@ -1027,6 +1030,7 @@ export default function Admin() {
                         {/* Actions */}
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-start", flexShrink: 0 }}>
                           <button onClick={() => setTestingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #a78bfa44",background:"#a78bfa11",color:"#c4b5fd",cursor:"pointer"}}>Testing details</button>
+                          {(p.platform || /test|play|app/i.test(p.service || "")) && <button onClick={() => setOnboardingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #38bdf844",background:"#38bdf811",color:"#7dd3fc",cursor:"pointer"}}>Onboarding · Files</button>}
                           {(p.status === "active" || !p.status) && (
                             <button onClick={() => updateStatus(p.id, "in-analysis")} disabled={updating === p.id}
                               style={{
@@ -1219,10 +1223,13 @@ export default function Admin() {
           <MessagesPanel projects={projects} adminPw={adminPw} />
         )}
 
+        {activeTab === "settings" && <ProjectOnboardingSettings adminPw={adminPw} />}
+
         {activeTab === "setters" && setterEnabled && (
           <Setters admin onApplicationCount={setNewSetterApplications} />
         )}
         {testingProject && <ProjectTestingDetail project={testingProject} adminPw={adminPw} onClose={() => setTestingProject(null)} />}
+        {onboardingProject && <ProjectOnboardingAdmin project={onboardingProject} adminPw={adminPw} onClose={() => setOnboardingProject(null)} />}
 
       </div>
     </section>
