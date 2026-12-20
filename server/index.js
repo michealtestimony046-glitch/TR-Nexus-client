@@ -4,6 +4,7 @@ import session from "express-session";
 import MemoryStore from "memorystore";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
+import projectTestingRoutes from "./routes/project-testing.js";
 import whopRoutes from "./routes/whop.js";
 import streakRoutes, { STREAK_API_PREFIX } from "./routes/streak.js";
 import setterRoutes from "./routes/setters.js";
@@ -138,6 +139,7 @@ app.get("/api/health", (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
+app.use("/api/project-testing", express.json({ limit: "32kb" }), projectTestingRoutes);
 app.use(STREAK_API_PREFIX, streakRoutes);
 app.use("/api/setters", setterRoutes);
 

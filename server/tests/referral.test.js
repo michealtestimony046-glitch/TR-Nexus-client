@@ -107,7 +107,7 @@ test("project initialization chooses the account's first referral and persists i
   const statements = [];
   const getSql = () => async (strings, ...parameters) => {
     statements.push({ text: strings.join("?"), parameters });
-    return [{ id: "TR-2026-1331", referral_code: parameters.at(-1) }];
+    return [{ id: "TR-2026-1331", referral_code: parameters[6] }];
   };
   const createProject = createProjectWriter(getSql);
   const project = await createProject({
@@ -121,7 +121,11 @@ test("project initialization chooses the account's first referral and persists i
   });
 
   assert.match(statements[0].text, /referral_code/);
-  assert.equal(statements[0].parameters.at(-1), "S004-JQ");
+  assert.equal(statements[0].parameters[6], "S004-JQ");
+  assert.equal(statements[0].parameters[7], "android");
+  assert.equal(statements[0].parameters[8], "starter");
+  assert.equal(statements[0].parameters[9], 12);
+  assert.equal(statements[0].parameters.at(-1), "onboarding");
   assert.equal(project.referral_code, "S004-JQ");
 });
 

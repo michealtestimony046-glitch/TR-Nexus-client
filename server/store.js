@@ -405,7 +405,8 @@ export function createProjectWriter(getSql) {
   return async function writeProject(project) {
     const rows = await getSql()`
       INSERT INTO projects (
-        id, email, service, status, submitted_at, messages, referral_code
+        id, email, service, status, submitted_at, messages, referral_code,
+        platform, tier, target_testers, test_timezone, test_length_days, test_status
       )
       VALUES (
         ${project.id},
@@ -414,7 +415,13 @@ export function createProjectWriter(getSql) {
         ${project.status || "active"},
         ${project.submittedAt || new Date().toISOString()},
         ${json(project.messages || [])}::jsonb,
-        ${normalizeReferralCode(project.referralCode)}
+        ${normalizeReferralCode(project.referralCode)},
+        ${project.platform || "android"},
+        ${project.tier || (String(project.service || "").toLowerCase().includes("assurance") ? "assurance" : String(project.service || "").toLowerCase().includes("intelligence") ? "intelligence" : "starter")},
+        ${project.targetTesters || (String(project.service || "").toLowerCase().includes("assurance") ? 30 : String(project.service || "").toLowerCase().includes("intelligence") ? 20 : 12)},
+        ${project.testTimezone || "UTC"},
+        ${project.testLengthDays || 14},
+        ${project.testStatus || "onboarding"}
       )
       RETURNING *
     `;
@@ -425,6 +432,7 @@ export function createProjectWriter(getSql) {
 const writeProject = createProjectWriter(db);
 export async function createProject(project) {
   await ensureReferralSchema();
+  await ensureProjectTestingSchema();
   return writeProject(project);
 }
 
@@ -968,3 +976,76 @@ export async function finishStreakReminderDelivery({ appId, reminderDate, channe
 
 // Additive database accessor for the feature-flagged setter program.
 export function getDatabase() { return db(); }
+
+// ── Standard project testing foundation ──────────────────────────────────────
+let projectTestingSchemaPromise;
+export async function ensureProjectTestingSchema() {
+  if (!projectTestingSchemaPromise) {
+    projectTestingSchemaPromise = (async () => {
+      const definitions = {
+        platform: "TEXT NOT NULL DEFAULT 'android'", tier: "TEXT NOT NULL DEFAULT 'starter'", app_name: "TEXT", package_id: "TEXT", bundle_id: "TEXT", test_track: "TEXT", test_start_date: "DATE", test_timezone: "TEXT NOT NULL DEFAULT 'UTC'", test_length_days: "INTEGER NOT NULL DEFAULT 14", test_status: "TEXT NOT NULL DEFAULT 'onboarding'", target_testers: "INTEGER NOT NULL DEFAULT 12", report_url: "TEXT", payment_flag: "TEXT NOT NULL DEFAULT 'none'", is_test: "BOOLEAN NOT NULL DEFAULT FALSE",
+      };
+      for (const [column, definition] of Object.entries(definitions)) {
+        if (!/^[a-z_]+$/.test(column)) throw new Error("Invalid project test column");
+        await db().query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS ${column} ${definition}`);
+      }
+      await db()`UPDATE projects SET platform='android' WHERE platform IS NULL OR platform NOT IN ('android','ios')`;
+      await db()`UPDATE projects SET test_status='onboarding' WHERE test_status IS NULL OR test_status NOT IN ('onboarding','recruiting','testing','at_risk','report_ready','complete')`;
+      await db()`CREATE TABLE IF NOT EXISTS project_testers (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, handle TEXT NOT NULL CHECK (char_length(handle) BETWEEN 1 AND 80), discord_handle TEXT CHECK (discord_handle IS NULL OR char_length(discord_handle)<=80), status TEXT NOT NULL DEFAULT 'opted_in' CHECK (status IN ('opted_in','dropped','replaced')), added_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, dropped_at TIMESTAMPTZ, replaced_by_id BIGINT REFERENCES project_testers(id) ON DELETE SET NULL)`;
+      await db()`CREATE INDEX IF NOT EXISTS project_testers_project_idx ON project_testers(project_id,status)`;
+      await db()`CREATE TABLE IF NOT EXISTS project_daily_counts (project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, date DATE NOT NULL, opted_in_count INTEGER NOT NULL CHECK (opted_in_count BETWEEN 0 AND 500), note TEXT CHECK (note IS NULL OR char_length(note)<=1000), recorded_by TEXT NOT NULL, PRIMARY KEY(project_id,date))`;
+      await db()`CREATE TABLE IF NOT EXISTS project_events (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, type TEXT NOT NULL, actor TEXT NOT NULL, summary TEXT NOT NULL CHECK (char_length(summary) BETWEEN 1 AND 2000), visible_to_client BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
+      await db()`CREATE INDEX IF NOT EXISTS project_events_project_idx ON project_events(project_id,created_at DESC)`;
+      await db()`CREATE TABLE IF NOT EXISTS project_testing_schema_versions (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
+      const firstBackfill = await db().query(`INSERT INTO project_testing_schema_versions(version) VALUES ('002_project_testing') ON CONFLICT DO NOTHING RETURNING version`);
+      if (firstBackfill.length) {
+        await db()`UPDATE projects SET tier=CASE WHEN LOWER(COALESCE(service,'')) LIKE '%assurance%' THEN 'assurance' WHEN LOWER(COALESCE(service,'')) LIKE '%intelligence%' THEN 'intelligence' ELSE 'starter' END`;
+        await db()`UPDATE projects SET target_testers=CASE tier WHEN 'assurance' THEN 30 WHEN 'intelligence' THEN 20 ELSE 12 END`;
+      }
+    })().catch((error) => { projectTestingSchemaPromise = null; throw error; });
+  }
+  return projectTestingSchemaPromise;
+}
+
+export async function getProjectTestData(projectId, clientVisibleOnly = false) {
+  await ensureProjectTestingSchema();
+  const [testers, counts, events] = await Promise.all([
+    clientVisibleOnly ? Promise.resolve([]) : db()`SELECT id,project_id,handle,discord_handle,status,added_at,dropped_at,replaced_by_id FROM project_testers WHERE project_id=${projectId} ORDER BY added_at ASC`,
+    db()`SELECT project_id,date::text AS date,opted_in_count AS "optedInCount",note,recorded_by AS "recordedBy" FROM project_daily_counts WHERE project_id=${projectId} ORDER BY date ASC`,
+    clientVisibleOnly ? db()`SELECT id,project_id,type,actor,summary,visible_to_client,created_at FROM project_events WHERE project_id=${projectId} AND visible_to_client=true ORDER BY created_at DESC LIMIT 200` : db()`SELECT id,project_id,type,actor,summary,visible_to_client,created_at FROM project_events WHERE project_id=${projectId} ORDER BY created_at DESC LIMIT 200`,
+  ]);
+  return { testers, counts, events };
+}
+
+export async function addProjectTester(projectId, { handle, discordHandle = null }) {
+  await ensureProjectTestingSchema();
+  const rows = await db()`INSERT INTO project_testers(project_id,handle,discord_handle) VALUES(${projectId},${handle},${discordHandle}) RETURNING *`;
+  return rows[0] || null;
+}
+export async function changeProjectTester(projectId, testerId, status, replacedById = null) {
+  await ensureProjectTestingSchema();
+  const rows = await db()`UPDATE project_testers SET status=${status}, dropped_at=CASE WHEN ${status}='dropped' THEN CURRENT_TIMESTAMP ELSE dropped_at END, replaced_by_id=COALESCE(${replacedById}::bigint,replaced_by_id) WHERE project_id=${projectId} AND id=${testerId} RETURNING *`;
+  return rows[0] || null;
+}
+export async function saveProjectDailyCount(projectId, date, count, note, actor) {
+  await ensureProjectTestingSchema();
+  const rows = await db()`INSERT INTO project_daily_counts(project_id,date,opted_in_count,note,recorded_by) VALUES(${projectId},${date},${count},${note},${actor}) ON CONFLICT(project_id,date) DO UPDATE SET opted_in_count=EXCLUDED.opted_in_count,note=EXCLUDED.note,recorded_by=EXCLUDED.recorded_by RETURNING project_id,date::text AS date,opted_in_count AS "optedInCount",note,recorded_by AS "recordedBy"`;
+  return rows[0] || null;
+}
+export async function addProjectEvent(projectId, { type, actor, summary, visibleToClient = false }) {
+  await ensureProjectTestingSchema();
+  const rows = await db()`INSERT INTO project_events(project_id,type,actor,summary,visible_to_client) VALUES(${projectId},${type},${actor},${summary},${visibleToClient}) RETURNING *`;
+  return rows[0] || null;
+}
+export async function updateProjectTestingFields(projectId, fields) {
+  await ensureProjectTestingSchema();
+  const columns = ["platform","tier","app_name","package_id","bundle_id","test_track","test_start_date","test_timezone","test_length_days","test_status","target_testers","report_url","payment_flag"];
+  const values = columns.map((key) => fields[key] ?? null);
+  const rows = await db()`UPDATE projects SET platform=COALESCE(${values[0]},platform),tier=COALESCE(${values[1]},tier),app_name=COALESCE(${values[2]},app_name),package_id=COALESCE(${values[3]},package_id),bundle_id=COALESCE(${values[4]},bundle_id),test_track=COALESCE(${values[5]},test_track),test_start_date=COALESCE(NULLIF(${values[6]}, '')::date,test_start_date),test_timezone=COALESCE(${values[7]},test_timezone),test_length_days=COALESCE(${values[8]}::integer,test_length_days),test_status=COALESCE(${values[9]},test_status),target_testers=COALESCE(${values[10]}::integer,target_testers),report_url=COALESCE(${values[11]},report_url),payment_flag=COALESCE(${values[12]},payment_flag),updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
+  return rows[0] || null;
+}
+export async function setProjectTestStatus(projectId, status) {
+  await ensureProjectTestingSchema();
+  const rows = await db()`UPDATE projects SET test_status=${status},updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
+  return rows[0] || null;
+}

@@ -540,6 +540,79 @@ function MessagesPanel({ projects, adminPw }) {
 }
 
 // ── Main Admin ─────────────────────────────────────────────────────────────────
+
+function ProjectTestingDetail({ project, adminPw, onClose }) {
+  const [data, setData] = useState(null);
+  const [fields, setFields] = useState({});
+  const [handle, setHandle] = useState("");
+  const [discordHandle, setDiscordHandle] = useState("");
+  const [count, setCount] = useState("");
+  const [countDate, setCountDate] = useState(new Date().toISOString().slice(0,10));
+  const [note, setNote] = useState("");
+  const [update, setUpdate] = useState("");
+  const [notify, setNotify] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [retryEventId, setRetryEventId] = useState(null);
+  const headers = { "Content-Type": "application/json", "x-admin-key": adminPw };
+  const url = `${apiBase}/api/project-testing/${encodeURIComponent(project.id)}`;
+  async function load() {
+    try { const response=await fetch(url,{headers}); const result=await response.json(); if(!response.ok||!result.ok) throw new Error(result.error||"Could not load testing details."); setData(result); setFields({platform:result.project.platform||"android",tier:result.project.tier||"starter",app_name:result.project.app_name||"",package_id:result.project.package_id||"",bundle_id:result.project.bundle_id||"",test_track:result.project.test_track||"",test_start_date:result.project.test_start_date?String(result.project.test_start_date).slice(0,10):"",test_timezone:result.project.test_timezone||"UTC",test_length_days:result.project.test_length_days||14,test_status:result.project.test_status||"onboarding",target_testers:result.project.target_testers||12,report_url:result.project.report_url||"",payment_flag:result.project.payment_flag||"none"}); }
+    catch(e){setError(e.message);} }
+  useEffect(()=>{load();},[project.id]);
+  async function request(path, method, body) { setBusy(true); setError(""); try {const response=await fetch(`${url}${path}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}); const result=await response.json(); if(!response.ok||!result.ok) { if(result.retry_available&&result.update?.id)setRetryEventId(result.update.id); throw new Error(result.error||`Request failed (${response.status})`); } setRetryEventId(null); setToast("Saved."); setTimeout(()=>setToast(""),2500); await load(); return result;} catch(e){setError(e.message);return null;} finally{setBusy(false);} }
+  async function saveFields(e){e.preventDefault(); const changedStatus=fields.test_status!== (data?.project?.test_status||"onboarding"); const changedPayment=fields.payment_flag!== (data?.project?.payment_flag||"none"); if((changedStatus||changedPayment)&&!window.confirm("Confirm the test status or payment exception change?"))return; await request("","PATCH",{...fields,confirmed:changedStatus||changedPayment});}
+  async function addTester(e){e.preventDefault(); if(await request("/testers","POST",{handle,discord_handle:discordHandle||null})){setHandle("");setDiscordHandle("");}}
+  async function logCount(e){e.preventDefault();if(await request("/counts","PUT",{date:countDate,opted_in_count:Number(count)})){setCount("");}}
+  async function internalNote(e){e.preventDefault();if(await request("/notes","POST",{summary:note})){setNote("");}}
+  async function clientUpdate(e){e.preventDefault();if(await request("/updates","POST",{summary:update,notify_discord:notify})){setUpdate("");}}
+  async function retryDiscord(){if(retryEventId)await request(`/updates/${retryEventId}/retry`,"POST",{});}
+  const inputStyle={width:"100%",boxSizing:"border-box",padding:"9px 10px",borderRadius:7,border:"1px solid #262626",background:"#101010",color:"#fff",fontSize:13};
+  const labelStyle={display:"grid",gap:5,color:"#999",fontSize:11};
+  const buttonStyle={border:"1px solid #38bdf844",background:"#38bdf811",color:"#38bdf8",borderRadius:7,padding:"8px 11px",fontWeight:700,cursor:"pointer",fontSize:12};
+  return <div role="dialog" aria-modal="true" aria-labelledby="testing-title" onClick={e=>{if(e.target===e.currentTarget)onClose();}} style={{position:"fixed",inset:0,zIndex:500,background:"#000c",display:"flex",justifyContent:"center",alignItems:"flex-start",padding:"max(12px,env(safe-area-inset-top)) 10px 12px",overflowY:"auto"}}>
+    <div style={{width:"100%",maxWidth:850,maxHeight:"calc(100vh - 24px)",overflowY:"auto",background:"#090909",border:"1px solid #252525",borderRadius:14,padding:16,color:"#eee",boxShadow:"0 24px 80px #000"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,position:"sticky",top:-16,background:"#090909",padding:"8px 0",zIndex:2}}><div><h2 id="testing-title" style={{fontSize:18,margin:0}}>Testing · {project.id}</h2><div style={{fontSize:11,color:"#888",marginTop:4}}>{project.service||"Project"} · standard portal foundation</div></div><button type="button" onClick={onClose} aria-label="Close project details" style={{...buttonStyle,color:"#ddd",borderColor:"#444"}}>Close</button></div>
+      {error&&<div role="alert" style={{margin:"8px 0",padding:10,border:"1px solid #ff666655",borderRadius:7,color:"#ff9292",fontSize:12}}>{error}{retryEventId&&<button type="button" onClick={retryDiscord} disabled={busy} style={{...buttonStyle,display:"block",marginTop:8}}>Retry Discord delivery</button>}</div>}{toast&&<div role="status" style={{color:"#4ade80",padding:"6px 0",fontSize:12}}>{toast}</div>}
+      {!data?<div style={{padding:20,color:"#aaa"}}>Loading project testing data…</div>:<>
+        <section style={{padding:"12px 0",borderTop:"1px solid #222"}}><h3 style={{fontSize:14}}>Overview</h3>
+          <form onSubmit={saveFields} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,210px),1fr))",gap:10}}>
+            <label style={labelStyle}>Platform<select style={inputStyle} value={fields.platform} onChange={e=>setFields({...fields,platform:e.target.value})}><option value="android">Android</option><option value="ios">iOS</option></select></label>
+            <label style={labelStyle}>Tier<select style={inputStyle} value={fields.tier} onChange={e=>setFields({...fields,tier:e.target.value})}>{["starter","intelligence","assurance"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label style={labelStyle}>App name<input style={inputStyle} value={fields.app_name} onChange={e=>setFields({...fields,app_name:e.target.value})}/></label>
+            {fields.platform==="android"?<label style={labelStyle}>Package ID<input style={inputStyle} value={fields.package_id} onChange={e=>setFields({...fields,package_id:e.target.value})}/></label>:<label style={labelStyle}>Bundle ID<input style={inputStyle} value={fields.bundle_id} onChange={e=>setFields({...fields,bundle_id:e.target.value})}/></label>}
+            <label style={labelStyle}>Test track<input style={inputStyle} value={fields.test_track} onChange={e=>setFields({...fields,test_track:e.target.value})}/></label>
+            <label style={labelStyle}>Start date<input type="date" style={inputStyle} value={fields.test_start_date||""} onChange={e=>setFields({...fields,test_start_date:e.target.value})}/></label>
+            <label style={labelStyle}>Timezone<input style={inputStyle} value={fields.test_timezone} onChange={e=>setFields({...fields,test_timezone:e.target.value})}/></label>
+            <label style={labelStyle}>Testing window (days)<input type="number" min="1" max="365" style={inputStyle} value={fields.test_length_days} onChange={e=>setFields({...fields,test_length_days:Number(e.target.value)})}/></label>
+            <label style={labelStyle}>Test status<select style={inputStyle} value={fields.test_status} onChange={e=>setFields({...fields,test_status:e.target.value})}>{["onboarding","recruiting","testing","at_risk","report_ready","complete"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label style={labelStyle}>Tester target<input type="number" min="1" max="500" style={inputStyle} value={fields.target_testers} onChange={e=>setFields({...fields,target_testers:Number(e.target.value)})}/></label>
+            <label style={labelStyle}>Report URL<input type="url" style={inputStyle} value={fields.report_url} onChange={e=>setFields({...fields,report_url:e.target.value})}/></label>
+            <label style={labelStyle}>Payment exception<select style={inputStyle} value={fields.payment_flag} onChange={e=>setFields({...fields,payment_flag:e.target.value})}>{["none","refunded","disputed"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <div style={{display:"flex",alignItems:"end",gap:8}}><button disabled={busy} style={buttonStyle}>Save overview</button>{fields.payment_flag!=="none"&&<strong role="status" style={{color:"#ffbd66",fontSize:11}}>EXCEPTION: {fields.payment_flag.toUpperCase()}</strong>}</div>
+          </form>
+        </section>
+        <section style={{padding:"12px 0",borderTop:"1px solid #222"}}><h3 style={{fontSize:14}}>Testers <small style={{color:"#888",fontWeight:400}}>{data.testers.filter(t=>t.status==="opted_in").length} opted in / {fields.target_testers} target</small></h3>
+          <form onSubmit={addTester} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,180px),1fr))",gap:8}}><label style={labelStyle}>Handle (no email)<input style={inputStyle} value={handle} onChange={e=>setHandle(e.target.value)} required maxLength="80"/></label><label style={labelStyle}>Discord handle (optional)<input style={inputStyle} value={discordHandle} onChange={e=>setDiscordHandle(e.target.value)} maxLength="80"/></label><button style={buttonStyle} disabled={busy}>Add tester</button></form>
+          <div style={{display:"grid",gap:6,marginTop:10}}>{data.testers.map(t=><div key={t.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",padding:8,background:"#111",borderRadius:6,fontSize:12}}><span>{t.handle}{t.discord_handle?` · ${t.discord_handle}`:""} · {t.status}</span>{t.status==="opted_in"&&<div style={{display:"flex",gap:5}}><button style={buttonStyle} disabled={busy} onClick={()=>request(`/testers/${t.id}`,"PATCH",{status:"dropped"})}>Mark dropped</button><button style={buttonStyle} disabled={busy} onClick={async()=>{const replacement=window.prompt("Replacement tester handle (no email):")?.trim();if(replacement)await request(`/testers/${t.id}`,"PATCH",{status:"replaced",replacement_handle:replacement});}}>Replace</button></div>}</div>)}</div>
+        </section>
+        <section style={{padding:"12px 0",borderTop:"1px solid #222"}}><h3 style={{fontSize:14}}>Counts {data.journey&&<small style={{color:"#9ad"}}>· Day {data.journey.day} of {data.journey.totalDays} · {data.journey.status.replaceAll("_"," ")}{data.journey.restartWarning?" · Restart warning":""}</small>}</h3>
+          <form onSubmit={logCount} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,160px),1fr))",gap:8}}><label style={labelStyle}>Date<input type="date" style={inputStyle} value={countDate} onChange={e=>setCountDate(e.target.value)} required/></label><label style={labelStyle}>Opted-in count<input type="number" min="0" max="500" style={inputStyle} value={count} onChange={e=>setCount(e.target.value)} required/></label><button style={buttonStyle} disabled={busy}>Save count</button></form>
+          {data.counts.length>0&&<div aria-label="Daily opted-in tester counts. The horizontal line marks 12 testers." style={{marginTop:10,background:"#101010",borderRadius:8,padding:8}}><svg role="img" aria-label="Daily counts versus the 12 tester minimum" viewBox="0 0 600 150" preserveAspectRatio="none" style={{width:"100%",height:130}}><line x1="30" x2="590" y1={130-(12/Math.max(15,...data.counts.map(item=>item.optedInCount)))*105} y2={130-(12/Math.max(15,...data.counts.map(item=>item.optedInCount)))*105} stroke="#fb7185" strokeDasharray="5 4"/><text x="32" y={124-(12/Math.max(15,...data.counts.map(item=>item.optedInCount)))*105} fill="#fb7185" fontSize="10">12 minimum</text>{data.counts.slice(-20).map((item,index,array)=>{const max=Math.max(15,...array.map(entry=>entry.optedInCount));const x=44+index*(530/Math.max(1,array.length));const height=item.optedInCount/max*105;return <g key={item.date}><rect x={x} y={130-height} width={Math.max(4,Math.min(18,480/array.length))} height={height} rx="2" fill={item.optedInCount<12?"#fb7185":"#38bdf8"}/><title>{item.date}: {item.optedInCount} opted-in</title></g>;})}</svg></div>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))",gap:6,marginTop:10}}>{data.counts.map(row=><div key={row.date} style={{padding:8,background:"#111",borderRadius:6,fontSize:11}}>{row.date}<strong style={{display:"block",fontSize:14,color:row.optedInCount<12?"#ff7474":"#ddd"}}>{row.optedInCount} testers</strong></div>)}</div>
+          {fields.platform==="android"&&<div style={{fontSize:11,color:"#888",marginTop:8}}>Android thresholds: under 12 not running; 12 at risk; 13–14 low buffer; 15+ safe. Google Play approval is not guaranteed.</div>}
+        </section>
+        <section style={{padding:"12px 0",borderTop:"1px solid #222"}}><h3 style={{fontSize:14}}>Timeline and notes</h3>
+          <form onSubmit={internalNote} style={{display:"grid",gap:7,marginBottom:12}}><label style={labelStyle}>Internal note<textarea style={inputStyle} maxLength="2000" value={note} onChange={e=>setNote(e.target.value)} required rows="2"/></label><button style={buttonStyle} disabled={busy}>Save internal note</button></form>
+          <form onSubmit={clientUpdate} style={{display:"grid",gap:7,marginBottom:12}}><label style={labelStyle}>Post update to client<textarea style={inputStyle} maxLength="2000" value={update} onChange={e=>setUpdate(e.target.value)} required rows="2"/></label><label style={{display:"flex",gap:7,alignItems:"center",fontSize:11,color:"#aaa"}}><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/>Also post to linked Discord ticket</label><button style={buttonStyle} disabled={busy}>Post client update</button></form>
+          <div style={{display:"grid",gap:6}}>{data.events.map(item=><div key={item.id} style={{padding:8,borderRadius:6,background:item.visible_to_client?"#102016":"#111",fontSize:11}}><strong style={{color:item.visible_to_client?"#4ade80":"#ffb86b"}}>{item.visible_to_client?"CLIENT-VISIBLE":"INTERNAL"}</strong><span style={{color:"#777"}}> · {new Date(item.created_at).toLocaleString()}</span><div style={{marginTop:4}}>{item.summary}</div></div>)}</div>
+        </section>
+      </>}
+    </div>
+  </div>;
+}
+
 export default function Admin() {
   const [adminPw,          setAdminPw         ] = useState(getAdminKey());
   const [projects,         setProjects        ] = useState([]);
@@ -548,6 +621,7 @@ export default function Admin() {
   const [filter,           setFilter          ] = useState("all");
   const [expandedPayment,  setExpandedPayment ] = useState(null);
   const [expandedFeedback, setExpandedFeedback] = useState(null);
+  const [testingProject, setTestingProject] = useState(null);
   const [activeTab,        setActiveTab       ] = useState("projects");
   const [search,           setSearch          ] = useState("");
   const [mobileMenu,       setMobileMenu      ] = useState(false);
@@ -616,6 +690,7 @@ export default function Admin() {
   }, [adminPw]);
 
   async function updateStatus(id, status) {
+    if (!window.confirm(`Confirm changing this project status to ${status}?`)) return;
     setUpdating(id);
     try {
       const res = await fetch(`${apiBase}/api/projects/${id}`, {
@@ -630,6 +705,7 @@ export default function Admin() {
   }
 
   async function confirmPayment(id) {
+    if (!window.confirm("Confirm marking this project payment as paid?")) return;
     setUpdating(id);
     try {
       const res = await fetch(`${apiBase}/api/projects/${id}/confirm-payment`, {
@@ -648,6 +724,7 @@ export default function Admin() {
   }
 
   async function rejectPayment(id) {
+    if (!window.confirm("Confirm rejecting this project payment?")) return;
     setUpdating(id);
     try {
       const res = await fetch(`${apiBase}/api/projects/${id}/reject-payment`, {
@@ -949,6 +1026,7 @@ export default function Admin() {
 
                         {/* Actions */}
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-start", flexShrink: 0 }}>
+                          <button onClick={() => setTestingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #a78bfa44",background:"#a78bfa11",color:"#c4b5fd",cursor:"pointer"}}>Testing details</button>
                           {(p.status === "active" || !p.status) && (
                             <button onClick={() => updateStatus(p.id, "in-analysis")} disabled={updating === p.id}
                               style={{
@@ -1144,6 +1222,7 @@ export default function Admin() {
         {activeTab === "setters" && setterEnabled && (
           <Setters admin onApplicationCount={setNewSetterApplications} />
         )}
+        {testingProject && <ProjectTestingDetail project={testingProject} adminPw={adminPw} onClose={() => setTestingProject(null)} />}
 
       </div>
     </section>
