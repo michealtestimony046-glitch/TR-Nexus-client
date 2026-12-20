@@ -19,10 +19,13 @@ function makeDeps() {
   const processedPayments = new Set();
   const alerts = [];
   const operations = [];
+  const unmatched = [];
   return {
     project,
     alerts,
     operations,
+    unmatched,
+    async saveUnmatchedWhopPayment(paymentId,eventId,payment){ unmatched.push({paymentId,eventId,payment}); },
     processedEvents,
     processedPayments,
     async claimWhopEvent(eventId, paymentId, type) {
@@ -392,5 +395,7 @@ test("missing metadata falls back and unmatched payment is sent to manual review
   assert.equal(result.kind, "manual-review-unmatched");
   assert.equal(deps.project.payment, null);
   assert.ok(deps.alerts.some(([title]) => title.includes("Needs manual review")));
+  assert.equal(deps.unmatched.length, 1);
+  assert.equal(deps.unmatched[0].paymentId, "pay_test_1");
   assert.equal(deps.processedEvents.size, 1);
 });

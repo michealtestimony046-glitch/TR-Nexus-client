@@ -536,31 +536,24 @@ export async function savePaymentRequest(id, payment) {
   }
 }
 
-export async function confirmPayment(id) {
-  const project = await getProjectById(id);
-  if (!project) return null;
-  if (project.payment?.status === "paid" || project.payment?.method === "whop") return project;
-
-  const payment = {
-    ...(project.payment || {}),
-    status: "paid",
-    confirmed_at: new Date().toISOString(),
+export function createPaymentConfirmer({ getSql, findProject }) {
+  return async function confirm(id, { amount, whopPaymentId = null, note = "", actor = "admin" } = {}) {
+    const project = await findProject(id);
+    if (!project) return null;
+    if (project.payment?.status === "paid") return project;
+    const confirmedAt = new Date().toISOString();
+    const payment = {
+      ...(project.payment || {}), status: "paid", amount: Number(amount), total: Number(amount), amount_paid: Number(amount),
+      whop_payment_id: whopPaymentId || project.payment?.whop_payment_id || null, confirmation_note: note, confirmed_by: actor, confirmed_at: confirmedAt,
+    };
+    const rows = await getSql()`UPDATE projects SET payment = ${json(payment)}::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = ${id} AND COALESCE(payment->>'status','') <> 'paid' RETURNING *`;
+    if (rows[0]) return rows[0];
+    const latest = await findProject(id);
+    return latest || null;
   };
-
-  try {
-    const rows = await db()`
-      UPDATE projects
-      SET payment = ${json(payment)}::jsonb,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${id}
-      RETURNING *
-    `;
-    return rows[0] || null;
-  } catch (err) {
-    console.error("[store] confirmPayment:", err);
-    return null;
-  }
 }
+const confirmProjectPayment = createPaymentConfirmer({getSql: db, findProject: getProjectById});
+export async function confirmPayment(id, details) { return confirmProjectPayment(id, details); }
 
 export async function rejectPayment(id) {
   const project = await getProjectById(id);
@@ -844,7 +837,7 @@ export async function markAllMessagesRead(id) {
 
 // ── Analytics helpers ─────────────────────────────────────────────────────────
 export async function getStats() {
-  const projects = await getProjects();
+  const projects = (await getProjects()).filter((project) => project.is_test !== true);
   const accounts = await getAccounts();
 
   return {
@@ -997,6 +990,7 @@ export async function ensureProjectTestingSchema() {
       await db()`CREATE TABLE IF NOT EXISTS project_events (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, type TEXT NOT NULL, actor TEXT NOT NULL, summary TEXT NOT NULL CHECK (char_length(summary) BETWEEN 1 AND 2000), visible_to_client BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
       await db()`CREATE INDEX IF NOT EXISTS project_events_project_idx ON project_events(project_id,created_at DESC)`;
       await db()`CREATE TABLE IF NOT EXISTS project_testing_schema_versions (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
+      await db()`CREATE TABLE IF NOT EXISTS whop_unmatched_payments (payment_id TEXT PRIMARY KEY, event_id TEXT NOT NULL, payment JSONB NOT NULL, received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, attached_project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, attached_at TIMESTAMPTZ, attached_by TEXT)`;
       const firstBackfill = await db().query(`INSERT INTO project_testing_schema_versions(version) VALUES ('002_project_testing') ON CONFLICT DO NOTHING RETURNING version`);
       if (firstBackfill.length) {
         await db()`UPDATE projects SET tier=CASE WHEN LOWER(COALESCE(service,'')) LIKE '%assurance%' THEN 'assurance' WHEN LOWER(COALESCE(service,'')) LIKE '%intelligence%' THEN 'intelligence' ELSE 'starter' END`;
@@ -1007,6 +1001,29 @@ export async function ensureProjectTestingSchema() {
   return projectTestingSchemaPromise;
 }
 
+export async function getProjectTestingSchemaStatus() {
+  await ensureProjectTestingSchema();
+  const rows = await db()`SELECT version, applied_at FROM project_testing_schema_versions ORDER BY version`;
+  return { applied: rows, required: ["002_project_testing"], tables: ["project_testers", "project_daily_counts", "project_events", "whop_unmatched_payments"] };
+}
+export async function saveUnmatchedWhopPayment(paymentId, eventId, payment) {
+  await ensureProjectTestingSchema();
+  await db()`INSERT INTO whop_unmatched_payments(payment_id,event_id,payment) VALUES(${paymentId},${eventId},${json(payment)}::jsonb) ON CONFLICT(payment_id) DO UPDATE SET event_id=EXCLUDED.event_id,payment=EXCLUDED.payment`;
+}
+export async function listUnmatchedWhopPayments() {
+  await ensureProjectTestingSchema();
+  return db()`SELECT payment_id,event_id,payment,received_at FROM whop_unmatched_payments WHERE attached_project_id IS NULL ORDER BY received_at DESC LIMIT 200`;
+}
+export async function attachUnmatchedWhopPayment(paymentId, projectId, actor) {
+  await ensureProjectTestingSchema();
+  const rows=await db()`UPDATE whop_unmatched_payments SET attached_project_id=${projectId},attached_at=CURRENT_TIMESTAMP,attached_by=${actor} WHERE payment_id=${paymentId} AND attached_project_id IS NULL RETURNING payment`;
+  return rows[0]?.payment || null;
+}
+export async function deleteTestProject(projectId) {
+  await ensureProjectTestingSchema();
+  const rows=await db()`DELETE FROM projects WHERE id=${projectId} AND is_test=TRUE RETURNING id`;
+  return rows[0] || null;
+}
 export async function getProjectTestData(projectId, clientVisibleOnly = false) {
   await ensureProjectTestingSchema();
   const [testers, counts, events] = await Promise.all([
@@ -1039,9 +1056,9 @@ export async function addProjectEvent(projectId, { type, actor, summary, visible
 }
 export async function updateProjectTestingFields(projectId, fields) {
   await ensureProjectTestingSchema();
-  const columns = ["platform","tier","app_name","package_id","bundle_id","test_track","test_start_date","test_timezone","test_length_days","test_status","target_testers","report_url","payment_flag"];
+  const columns = ["platform","tier","app_name","package_id","bundle_id","test_track","test_start_date","test_timezone","test_length_days","test_status","target_testers","report_url","payment_flag","is_test"];
   const values = columns.map((key) => fields[key] ?? null);
-  const rows = await db()`UPDATE projects SET platform=COALESCE(${values[0]},platform),tier=COALESCE(${values[1]},tier),app_name=COALESCE(${values[2]},app_name),package_id=COALESCE(${values[3]},package_id),bundle_id=COALESCE(${values[4]},bundle_id),test_track=COALESCE(${values[5]},test_track),test_start_date=COALESCE(NULLIF(${values[6]}, '')::date,test_start_date),test_timezone=COALESCE(${values[7]},test_timezone),test_length_days=COALESCE(${values[8]}::integer,test_length_days),test_status=COALESCE(${values[9]},test_status),target_testers=COALESCE(${values[10]}::integer,target_testers),report_url=COALESCE(${values[11]},report_url),payment_flag=COALESCE(${values[12]},payment_flag),updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
+  const rows = await db()`UPDATE projects SET platform=COALESCE(${values[0]},platform),tier=COALESCE(${values[1]},tier),app_name=COALESCE(${values[2]},app_name),package_id=COALESCE(${values[3]},package_id),bundle_id=COALESCE(${values[4]},bundle_id),test_track=COALESCE(${values[5]},test_track),test_start_date=COALESCE(NULLIF(${values[6]}, '')::date,test_start_date),test_timezone=COALESCE(${values[7]},test_timezone),test_length_days=COALESCE(${values[8]}::integer,test_length_days),test_status=COALESCE(${values[9]},test_status),target_testers=COALESCE(${values[10]}::integer,target_testers),report_url=COALESCE(${values[11]},report_url),payment_flag=COALESCE(${values[12]},payment_flag),is_test=COALESCE(${values[13]}::boolean,is_test),updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
   return rows[0] || null;
 }
 export async function setProjectTestStatus(projectId, status) {

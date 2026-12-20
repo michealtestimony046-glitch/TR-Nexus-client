@@ -11,6 +11,8 @@ import streakRoutes, { STREAK_API_PREFIX } from "./routes/streak.js";
 import setterRoutes from "./routes/setters.js";
 import passportInstance from "./passport.js";
 import { buildProjectInitializationWebhook } from "./project-init-webhook.js";
+import { ensureProjectTestingSchema, getProjectTestingSchemaStatus } from "./store.js";
+import { createSchemaHealthHandler } from "./schema-health.js";
 import { startStreakReminderScheduler } from "./streak-reminders.js";
 
 const app = express();
@@ -54,6 +56,7 @@ app.use((req, res, next) => {
     if (res.statusCode === 201 && body?.ok && body?.project) {
       const webhookUrl = process.env.VITE_DISCORD_WEBHOOK_URL || "";
 
+      if (body.project.is_test === true) return originalJson(body);
       if (!webhookUrl) {
         console.warn("[project-init-webhook] VITE_DISCORD_WEBHOOK_URL is not configured");
       } else {
@@ -137,6 +140,9 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// Admin-only migration/schema diagnostic. Never expose schema metadata publicly.
+app.get("/api/health/schema", createSchemaHealthHandler({getSchemaStatus:getProjectTestingSchemaStatus}));
+
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
@@ -185,6 +191,7 @@ function startKeepAlive() {
 
 // ── Start server ──────────────────────────────────────────────────────────────
 app.listen(PORT, "0.0.0.0", () => {
+  ensureProjectTestingSchema().then(()=>console.info("[startup] project testing schema ready")).catch((error)=>console.error("[startup] project testing schema migration failed",error?.message||"unknown"));
   const ts = new Date().toISOString();
   const whopConfigStatus = ["WHOP_API_KEY", "WHOP_COMPANY_ID", "WHOP_PLAN_IDS", "WHOP_PLAN_STREAK_RESCUE", "WHOP_WEBHOOK_SECRET"]
     .map((name) => `${name}=${process.env[name]?.trim() ? "present" : "missing"}`)

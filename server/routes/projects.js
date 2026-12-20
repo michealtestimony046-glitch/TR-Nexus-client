@@ -19,6 +19,14 @@ import {
   saveProjectDiscordTicket,
   saveAccountReferralCodeOnce,
   getDatabase,
+  addProjectEvent,
+  ensureProjectTestingSchema,
+  getProjectTestingSchemaStatus,
+  listUnmatchedWhopPayments,
+  attachUnmatchedWhopPayment,
+  deleteTestProject,
+  recordWhopPayment,
+  updateProjectTestingFields,
 } from "../store.js";
 import { canonicalFileMessage, isChatAttachmentAvailable, validateMessagePayload } from "../chat-message-validation.js";
 import {
@@ -543,11 +551,20 @@ router.post("/:id/payment-request", async (req, res) => {
 router.patch("/:id/confirm-payment", async (req, res) => {
   try {
     if (!isAdmin(req)) return unauthorized(res);
-
-    const project = await confirmPayment(req.params.id);
+    const { amount, whop_payment_id: whopPaymentId = null, note = "" } = req.body || {};
+    if (!Number.isFinite(Number(amount)) || Number(amount) < 0 || String(note).length > 2000 || (whopPaymentId && String(whopPaymentId).length > 200)) return res.status(400).json({ok:false,error:"Provide a valid amount, optional Whop payment ID, and note up to 2,000 characters."});
+    const before = await getProjectById(req.params.id);
+    if (!before) return res.status(404).json({ ok: false, error: "Project not found." });
+    if (before.payment?.status === "paid") return res.status(409).json({ok:false,error:"This project is already paid."});
+    const project = await confirmPayment(req.params.id, { amount, whopPaymentId, note: String(note), actor: "admin" });
     if (!project) return res.status(404).json({ ok: false, error: "Project not found." });
-
-    return res.json({ ok: true, project });
+    const at = new Date().toISOString();
+    await addProjectEvent(project.id, {type:"payment_marked_paid", actor:"admin", summary:`Payment manually marked paid: ${Number(amount).toFixed(2)} ${project.payment?.currency || "USD"}${whopPaymentId ? ` · Whop ID ${whopPaymentId}` : ""}${note ? ` · ${String(note).trim()}` : ""}`, visibleToClient:false});
+    if (project.is_test !== true && project.discord_ticket_channel_id) {
+      const delivered = await notifyTicket({channelId:project.discord_ticket_channel_id,type:"payment_received",details:{project_id:project.id,client:project.name||"Client",service:project.service||"—",amount_paid:`$${Number(amount).toFixed(2)} USD`,payment_id:whopPaymentId||"admin-confirmed"}});
+      if (!delivered.ok) console.error("[projects/confirm-payment] notification failed", { projectId: project.id, code: delivered.code, error: delivered.error });
+    }
+    return res.json({ ok: true, project: {...project, payment:{...project.payment, confirmed_at: project.payment?.confirmed_at || at}}, notification_status: project.discord_ticket_channel_id ? "sent_or_failed" : "no_linked_ticket" });
   } catch (err) {
     console.error("[projects/confirm-payment]", err);
     return res.status(500).json({ ok: false, error: "Failed to confirm payment." });
@@ -567,6 +584,36 @@ router.patch("/:id/reject-payment", async (req, res) => {
     console.error("[projects/reject-payment]", err);
     return res.status(500).json({ ok: false, error: "Failed to reject payment." });
   }
+});
+
+// Admin unmatched Whop queue.
+router.get("/unmatched-payments", async (req,res) => {
+  if (!isAdmin(req)) return unauthorized(res);
+  try { const payments=await listUnmatchedWhopPayments(); return res.json({ok:true,payments}); }
+  catch(error) { return res.status(500).json({ok:false,error:error?.message||"Could not list unmatched payments."}); }
+});
+router.post("/unmatched-payments/:paymentId/attach", async (req,res) => {
+  if (!isAdmin(req)) return unauthorized(res);
+  try {
+    const project=await getProjectById(req.body?.project_id);
+    if (!project) return res.status(404).json({ok:false,error:"Project not found."});
+    const payment=await attachUnmatchedWhopPayment(req.params.paymentId,project.id,"admin");
+    if (!payment) return res.status(404).json({ok:false,error:"Unmatched payment not found or already attached."});
+    const result=await processWhopEvent({id:`attach_${req.params.paymentId}`,api_version:"v1",type:"payment.succeeded",data:{...payment,metadata:{...(payment.metadata||{}),project_id:project.id}}});
+    return res.json({ok:true,project_id:project.id,result:result.kind});
+  } catch(error) { return res.status(500).json({ok:false,error:error?.message||"Could not attach payment."}); }
+});
+router.patch("/:id/test-flag", async (req,res) => {
+  if (!isAdmin(req)) return unauthorized(res);
+  const {is_test}=req.body||{}; if(typeof is_test!=="boolean")return res.status(400).json({ok:false,error:"is_test must be boolean."});
+  try { const project=await updateProjectTestingFields(req.params.id,{is_test}); if(!project)return res.status(404).json({ok:false,error:"Project not found."}); await addProjectEvent(project.id,{type:"test_project_flag_changed",actor:"admin",summary:`Test project flag set to ${is_test}`,visibleToClient:false}); return res.json({ok:true,project}); }
+  catch(error){return res.status(500).json({ok:false,error:error?.message||"Could not update test flag."});}
+});
+router.delete("/:id/test-project", async (req,res) => {
+  if (!isAdmin(req)) return unauthorized(res);
+  if (req.body?.confirmation !== req.params.id) return res.status(400).json({ok:false,error:"Type the exact project ID to confirm deletion."});
+  try { const deleted=await deleteTestProject(req.params.id); if(!deleted)return res.status(404).json({ok:false,error:"Test project not found; only is_test projects can be deleted."}); return res.json({ok:true,deleted:deleted.id}); }
+  catch(error){return res.status(500).json({ok:false,error:error?.message||"Could not delete test project."});}
 });
 
 // ── POST /api/projects/:id/feedback ──────────────────────────────────────────

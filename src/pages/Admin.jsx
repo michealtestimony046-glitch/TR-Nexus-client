@@ -559,7 +559,7 @@ function ProjectTestingDetail({ project, adminPw, onClose }) {
   const headers = { "Content-Type": "application/json", "x-admin-key": adminPw };
   const url = `${apiBase}/api/project-testing/${encodeURIComponent(project.id)}`;
   async function load() {
-    try { const response=await fetch(url,{headers}); const result=await response.json(); if(!response.ok||!result.ok) throw new Error(result.error||"Could not load testing details."); setData(result); setFields({platform:result.project.platform||"android",tier:result.project.tier||"starter",app_name:result.project.app_name||"",package_id:result.project.package_id||"",bundle_id:result.project.bundle_id||"",test_track:result.project.test_track||"",test_start_date:result.project.test_start_date?String(result.project.test_start_date).slice(0,10):"",test_timezone:result.project.test_timezone||"UTC",test_length_days:result.project.test_length_days||14,test_status:result.project.test_status||"onboarding",target_testers:result.project.target_testers||12,report_url:result.project.report_url||"",payment_flag:result.project.payment_flag||"none"}); }
+    try { const response=await fetch(url,{headers}); const result=await response.json(); if(!response.ok||!result.ok) throw new Error(`${response.status}: ${result.error||"Could not load testing details."}`); setData(result); setFields({platform:result.project.platform||"android",tier:result.project.tier||"starter",app_name:result.project.app_name||"",package_id:result.project.package_id||"",bundle_id:result.project.bundle_id||"",test_track:result.project.test_track||"",test_start_date:result.project.test_start_date?String(result.project.test_start_date).slice(0,10):"",test_timezone:result.project.test_timezone||"UTC",test_length_days:result.project.test_length_days||14,test_status:result.project.test_status||"onboarding",target_testers:result.project.target_testers||12,report_url:result.project.report_url||"",payment_flag:result.project.payment_flag||"none"}); }
     catch(e){setError(e.message);} }
   useEffect(()=>{load();},[project.id]);
   async function request(path, method, body) { setBusy(true); setError(""); try {const response=await fetch(`${url}${path}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}); const result=await response.json(); if(!response.ok||!result.ok) { if(result.retry_available&&result.update?.id)setRetryEventId(result.update.id); throw new Error(result.error||`Request failed (${response.status})`); } setRetryEventId(null); setToast("Saved."); setTimeout(()=>setToast(""),2500); await load(); return result;} catch(e){setError(e.message);return null;} finally{setBusy(false);} }
@@ -620,6 +620,9 @@ export default function Admin() {
   const [loading,          setLoading         ] = useState(false);
   const [updating,         setUpdating        ] = useState(null);
   const [filter,           setFilter          ] = useState("all");
+  const [showTestProjects, setShowTestProjects] = useState(false);
+  const [schemaStatus, setSchemaStatus] = useState(null);
+  const [unmatchedPayments, setUnmatchedPayments] = useState(null);
   const [expandedPayment,  setExpandedPayment ] = useState(null);
   const [expandedFeedback, setExpandedFeedback] = useState(null);
   const [testingProject, setTestingProject] = useState(null);
@@ -670,6 +673,7 @@ export default function Admin() {
   }
 
   useEffect(() => { if (adminPw) loadProjects(adminPw); }, [adminPw]);
+  useEffect(()=>{if(!adminPw)return;fetch(`${apiBase}/api/health/schema`,{headers:{"x-admin-key":adminPw}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(`${r.status}: ${d.error||"Schema check failed"}`);setSchemaStatus(d);}).catch(e=>setSchemaStatus({error:e.message}));},[adminPw]);
 
   // Silent project refresh every 20s — no flicker
   useEffect(() => {
@@ -707,22 +711,18 @@ export default function Admin() {
   }
 
   async function confirmPayment(id) {
-    if (!window.confirm("Confirm marking this project payment as paid?")) return;
+    const amount=window.prompt("Amount paid (USD):", String(projects.find(p=>p.id===id)?.payment?.amount||""));
+    if(amount===null)return;
+    const whopPaymentId=window.prompt("Whop payment ID (optional):", projects.find(p=>p.id===id)?.payment?.whop_payment_id||"") || "";
+    const note=window.prompt("Internal note (optional):", "") || "";
+    if(!window.confirm(`Mark payment as paid for $${amount} USD?`))return;
     setUpdating(id);
     try {
-      const res = await fetch(`${apiBase}/api/projects/${id}/confirm-payment`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-admin-key": adminPw },
-      });
-      const data = await res.json();
-      if (data.ok) {
-        setProjects(prev => prev.map(p =>
-          p.id === id ? { ...p, payment: { ...p.payment, status: "paid" } } : p
-        ));
-        setExpandedPayment(null);
-      }
-    } catch (e) { console.error(e); }
-    setUpdating(null);
+      const res=await fetch(`${apiBase}/api/projects/${id}/confirm-payment`,{method:"PATCH",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({amount:Number(amount),whop_payment_id:whopPaymentId||null,note})});
+      const data=await res.json();
+      if(!res.ok||!data.ok)throw new Error(`${res.status}: ${data.error||"Payment confirmation failed"}`);
+      setProjects(prev=>prev.map(p=>p.id===id?{...p,...data.project,payment:{...data.project.payment,status:"paid"}}:p));setExpandedPayment(null);
+    }catch(e){window.alert(e.message);}finally{setUpdating(null);}
   }
 
   async function rejectPayment(id) {
@@ -749,19 +749,19 @@ export default function Admin() {
   if (!adminPw) return <AdminLogin onLogin={pw => setAdminPw(pw)} />;
 
   const counts = {
-    all:                    projects.length,
-    active:                 projects.filter(p => p.status === "active").length,
-    "in-analysis":          projects.filter(p => p.status === "in-analysis").length,
-    "pending-delivery":     projects.filter(p => p.status === "pending-delivery").length,
-    completed:              projects.filter(p => p.status === "completed").length,
-    "pending-cancellation": projects.filter(p => p.status === "pending-cancellation").length,
-    cancelled:              projects.filter(p => p.status === "cancelled").length,
-    "pending-payments":     projects.filter(p => p.payment?.status === "pending").length,
-    paid:                   projects.filter(p => p.payment?.status === "paid").length,
+    all:                    projects.filter(p => p.is_test !== true).length,
+    active:                 projects.filter(p => p.is_test !== true && p.status === "active").length,
+    "in-analysis":          projects.filter(p => p.is_test !== true && p.status === "in-analysis").length,
+    "pending-delivery":     projects.filter(p => p.is_test !== true && p.status === "pending-delivery").length,
+    completed:              projects.filter(p => p.is_test !== true && p.status === "completed").length,
+    "pending-cancellation": projects.filter(p => p.is_test !== true && p.status === "pending-cancellation").length,
+    cancelled:              projects.filter(p => p.is_test !== true && p.status === "cancelled").length,
+    "pending-payments":     projects.filter(p => p.is_test !== true && p.payment?.status === "pending").length,
+    paid:                   projects.filter(p => p.is_test !== true && p.payment?.status === "paid").length,
   };
 
-  let filtered = projects;
-  if (filter === "pending-payments") filtered = projects.filter(p => p.payment?.status === "pending");
+  let filtered = projects.filter(p => showTestProjects || p.is_test !== true);
+  if (filter === "pending-payments") filtered = projects.filter(p => (showTestProjects || p.is_test !== true) && p.payment?.status === "pending");
   else if (filter !== "all") filtered = projects.filter(p => p.status === filter);
 
   if (search.trim()) {
@@ -928,6 +928,9 @@ export default function Admin() {
               )}
             </div>
 
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,margin:"8px 0",fontSize:12,color:"#aaa"}}><span>Testing schema: {schemaStatus?.error ? schemaStatus.error : schemaStatus?.ok ? "OK" : "checking…"}</span><label style={{display:"flex",gap:6,alignItems:"center"}}><input type="checkbox" checked={showTestProjects} onChange={e=>setShowTestProjects(e.target.checked)}/>Show test projects</label></div>
+            <button onClick={async()=>{if(unmatchedPayments){setUnmatchedPayments(null);return;}try{const r=await fetch(`${apiBase}/api/projects/unmatched-payments`,{headers:{"x-admin-key":adminPw}});const d=await r.json();if(!r.ok)throw new Error(`${r.status}: ${d.error}`);setUnmatchedPayments(d.payments||[]);}catch(e){window.alert(e.message);}}} style={{margin:"0 0 10px",padding:"7px 10px",borderRadius:7,border:"1px solid #fb718555",background:"#fb718511",color:"#fda4af",fontWeight:700,cursor:"pointer"}}>{unmatchedPayments===null?"Unmatched payments":"Hide unmatched payments"}</button>
+            {unmatchedPayments!==null&&<section style={{padding:10,border:"1px solid #fb718533",borderRadius:9,marginBottom:12}}><strong>Unmatched Whop payments ({unmatchedPayments.length})</strong>{unmatchedPayments.map(item=><div key={item.payment_id} style={{padding:"8px 0",borderBottom:"1px solid #222",fontSize:12}}><span>{item.payment_id} · {item.received_at} · {item.payment?.total?.amount??item.payment?.total??item.payment?.amount??"amount unknown"} {item.payment?.currency||""}</span><button style={{marginLeft:8}} onClick={async()=>{const project_id=window.prompt("Project ID to attach this payment to:");if(!project_id)return;const r=await fetch(`${apiBase}/api/projects/unmatched-payments/${encodeURIComponent(item.payment_id)}/attach`,{method:"POST",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({project_id})});const d=await r.json();if(!r.ok)window.alert(`${r.status}: ${d.error}`);else setUnmatchedPayments(prev=>prev.filter(x=>x.payment_id!==item.payment_id));}}>Attach to project</button></div>)}</section>}
             {/* Filter pills — scroll on mobile */}
             <div style={{
               display: "flex", gap: 6, marginBottom: 16,
@@ -996,6 +999,7 @@ export default function Admin() {
                               {p.id}
                             </span>
                             <StatusBadge status={p.status || "active"} />
+                            {p.is_test===true&&<span style={{padding:"2px 6px",borderRadius:4,background:"#f59e0b22",color:"#fbbf24",fontSize:10,fontWeight:800}}>TEST</span>}
                             {p.payment?.status && <PaymentBadge status={p.payment.status} />}
                             {p.feedback && (
                               <span style={{
@@ -1029,7 +1033,7 @@ export default function Admin() {
 
                         {/* Actions */}
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-start", flexShrink: 0 }}>
-                          <button onClick={() => setTestingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #a78bfa44",background:"#a78bfa11",color:"#c4b5fd",cursor:"pointer"}}>Testing details</button>
+                          <button onClick={() => setTestingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #a78bfa44",background:"#a78bfa11",color:"#c4b5fd",cursor:"pointer"}}>Testing details</button><button onClick={async()=>{const r=await fetch(`${apiBase}/api/projects/${encodeURIComponent(p.id)}/test-flag`,{method:"PATCH",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({is_test:p.is_test!==true})});const d=await r.json();if(!r.ok)window.alert(`${r.status}: ${d.error}`);else setProjects(prev=>prev.map(x=>x.id===p.id?d.project:x));}} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #f59e0b44",background:"#f59e0b11",color:"#fbbf24",cursor:"pointer"}}>{p.is_test?"Unmark test":"Mark as test project"}</button>{p.is_test===true&&<button onClick={async()=>{const confirmation=window.prompt(`Type ${p.id} to permanently delete this test project and its related records.`);if(confirmation!==p.id)return;const r=await fetch(`${apiBase}/api/projects/${encodeURIComponent(p.id)}/test-project`,{method:"DELETE",headers:{"Content-Type":"application/json","x-admin-key":adminPw},body:JSON.stringify({confirmation})});const d=await r.json();if(!r.ok)window.alert(`${r.status}: ${d.error}`);else setProjects(prev=>prev.filter(x=>x.id!==p.id));}} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #ef444444",background:"#ef444411",color:"#fca5a5",cursor:"pointer"}}>Delete test project</button>}
                           {(p.platform || /test|play|app/i.test(p.service || "")) && <button onClick={() => setOnboardingProject(p)} style={{padding:"6px 10px",borderRadius:7,fontSize:11,fontWeight:700,border:"1px solid #38bdf844",background:"#38bdf811",color:"#7dd3fc",cursor:"pointer"}}>Onboarding · Files</button>}
                           {(p.status === "active" || !p.status) && (
                             <button onClick={() => updateStatus(p.id, "in-analysis")} disabled={updating === p.id}
@@ -1125,7 +1129,7 @@ export default function Admin() {
                                 }}/>
                               </div>
                             )}
-                            {p.payment.method !== "whop" && <div style={{ display: "flex", gap: 8 }}>
+                            <div style={{ display: "flex", gap: 8 }}>
                               <button onClick={() => confirmPayment(p.id)} disabled={updating === p.id}
                                 style={{
                                   flex: 1, padding: "9px 0", borderRadius: 8, fontSize: 12, fontWeight: 700,
@@ -1142,7 +1146,7 @@ export default function Admin() {
                                 }}>
                                 ❌ Reject
                               </button>
-                            </div>}
+                            </div>
                           </div>
                         )}
                       </div>

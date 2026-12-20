@@ -7,6 +7,7 @@ import {
   getProjectByWhopCheckoutId,
   getProjectsByEmail,
   recordWhopPayment,
+  saveUnmatchedWhopPayment,
 } from "../store.js";
 import { advertisedPrice, createWhopClient, getWhopPlanId, moneyValue, verifyWhopWebhook, WHOP_COMPANY_ID } from "../whop.js";
 import { notifyTicket } from "../discordTicket.js";
@@ -77,12 +78,12 @@ async function findFallbackProject(payment, planId, findProject, findCheckoutPro
   }
   const email = customerEmailFromPayment(payment);
   if (!email || !planId) return { project: null, matchedBy: null };
-  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const candidates = (await findProjectsByEmail(email)).filter((candidate) => {
     const submittedAt = Date.parse(candidate?.submitted_at || candidate?.submittedAt || "");
     return Number.isFinite(submittedAt) && submittedAt >= cutoff && planForService(candidate.service) === planId;
   });
-  if (candidates.length === 1) return { project: await findProject(candidates[0].id), matchedBy: "customer email + service within 2 hours" };
+  if (candidates.length === 1) return { project: await findProject(candidates[0].id), matchedBy: "customer email + service within 24 hours" };
   return { project: null, matchedBy: null };
 }
 
@@ -128,7 +129,8 @@ export async function processWhopEvent(event, deps = {}) {
       project = fallback.project; matchedBy = fallback.matchedBy;
     }
     if (!project) {
-      await alert("Needs manual review", `Whop payment could not be matched to a project.\n${paymentDetails(payment, eventId)}`, 0xff4444);
+      await (deps.saveUnmatchedWhopPayment || saveUnmatchedWhopPayment)(paymentId, eventId, payment);
+      await alert("Needs manual review", `Whop payment ${paymentId} could not be matched and is queued in Admin → Unmatched payments. Event ID: ${eventId}`, 0xff4444);
       await complete(eventId, paymentId, event.type);
       return { kind: "manual-review-unmatched" };
     }

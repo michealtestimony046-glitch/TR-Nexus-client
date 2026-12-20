@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createPaymentConfirmer } from "../store.js";
 import assert from "node:assert/strict";
 import { createWhopEventStore, createWhopPaymentRecorder } from "../store.js";
 
@@ -105,4 +106,18 @@ test("all Whop event-store query parameters are explicitly typed and event IDs p
     "a completed manual-review marker must block duplicate payment processing"
   );
   assertEveryParameterIsCast(sql.statements);
+});
+
+
+test("admin payment confirmer updates a pending Whop payment and stores amount, ID, note, and actor", async () => {
+  const pending={id:"TR-TEST-123",payment:{status:"pending",method:"whop",whop_checkout_configuration_id:"checkout-1"}};
+  let written;
+  const confirm=createPaymentConfirmer({findProject:async()=>pending,getSql:()=>async(strings,payment)=>{written=JSON.parse(payment);return [{...pending,payment:written}];}});
+  const result=await confirm(pending.id,{amount:49.5,whopPaymentId:"pay_123",note:"Verified in Whop",actor:"admin"});
+  assert.equal(result.payment.status,"paid");
+  assert.equal(written.method,"whop");
+  assert.equal(written.amount_paid,49.5);
+  assert.equal(written.whop_payment_id,"pay_123");
+  assert.equal(written.confirmation_note,"Verified in Whop");
+  assert.equal(written.confirmed_by,"admin");
 });
