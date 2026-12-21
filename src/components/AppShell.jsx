@@ -129,6 +129,7 @@ export default function AppShell({ children }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const { session, logout } = useAuth();
+  const isPortal = location.pathname === "/portal";
 
   const [totalUnread,    setTotalUnread   ] = useState(0);
   const [showChatModal,  setShowChatModal ] = useState(false);
@@ -170,7 +171,7 @@ export default function AppShell({ children }) {
     let previousY = window.scrollY;
     const onScroll = () => {
       const currentY = window.scrollY;
-      if (!window.matchMedia("(max-width: 720px)").matches) {
+      if (!window.matchMedia("(max-width: 720px)").matches || isPortal) {
         setBottomNavCollapsed(false);
         previousY = currentY;
         return;
@@ -185,7 +186,7 @@ export default function AppShell({ children }) {
       previousY = currentY;
     };
     const onResize = () => {
-      if (!window.matchMedia("(max-width: 720px)").matches) setBottomNavCollapsed(false);
+      if (!window.matchMedia("(max-width: 720px)").matches || isPortal) setBottomNavCollapsed(false);
       previousY = window.scrollY;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -194,7 +195,7 @@ export default function AppShell({ children }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+  }, [isPortal]);
 
   // Load unread count on mount / session change
   useEffect(() => {
@@ -255,7 +256,6 @@ export default function AppShell({ children }) {
     }
   }
 
-  const isPortal = location.pathname === "/portal";
   const portalView = new URLSearchParams(location.search).get("view") || "overview";
   const isHome = location.pathname === "/";
   const bottomTabs = isPortal ? PORTAL_TABS : (session ? TABS_LOGGED_IN : TABS);
