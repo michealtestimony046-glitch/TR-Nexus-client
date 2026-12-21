@@ -5,6 +5,7 @@ import { getSession, apiBase } from "../auth.js";
 import ChatModal from "../components/ChatModal.jsx";
 import ClientTestingDashboard from "../components/ClientTestingDashboard.jsx";
 import { getProjectTiming } from "../project-timing.js";
+import { formatPortalDate, elapsedPortalDays } from "../portal-date.js";
 
 async function fetchProjects() {
   const s = getSession();
@@ -106,7 +107,8 @@ const STATUS_CONFIG = {
 
 // ── Timeline steps driven by BOTH elapsed time AND project status ──────────
 function timelineSteps(project) {
-  const elapsed = Date.now() - new Date(project.submittedAt).getTime();
+  const elapsedDays = elapsedPortalDays(project.submittedAt);
+  const elapsed = elapsedDays === null ? 0 : elapsedDays * 86400000;
   const status  = project.status || "active";
   const payment = project.payment;
 
@@ -179,10 +181,7 @@ function timelineSteps(project) {
 }
 
 function fmt(iso) {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short", day: "numeric", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  return formatPortalDate(iso);
 }
 
 function StatusBadge({ status, large }) {
