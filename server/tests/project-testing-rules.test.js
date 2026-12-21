@@ -52,3 +52,38 @@ test("admin auth is exact and testing endpoints enforce own-project isolation", 
   const own=await fetch(url,{headers:{authorization:"Bearer owner"}}).then(r=>r.json()); assert.deepEqual(own.testers,[]); assert.equal(own.project.email,undefined);
   const admin=await fetch(url,{headers:{"x-admin-key":"ops"}}).then(r=>r.json()); assert.equal(admin.testers[0].handle,"secret");
 });
+
+test("admin start-test requires a below-target override note and records a client-visible event", async (t) => {
+  const events = []; const updates = [];
+  const app = express(); app.use(express.json());
+  app.use("/api/project-testing", createProjectTestingRouter({
+    isAdmin: (req) => req.headers["x-admin-key"] === "ops",
+    getProjectById: async () => ({ id: "p-start", email: "owner@example.test", platform: "android", test_timezone: "UTC", target_testers: 12, test_status: "ready_to_start" }),
+    getProjectTestData: async () => ({ counts: [{ optedInCount: 10 }] }),
+    updateFields: async (_id, fields) => { updates.push(fields); return { id: "p-start", ...fields }; },
+    addProjectEvent: async (_id, event) => { events.push(event); return event; },
+    ensureSchema: async () => {}, checkRateLimit: () => true,
+  }));
+  const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+  t.after(() => new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve())));
+  const url = `http://127.0.0.1:${server.address().port}/api/project-testing/p-start/start`;
+  assert.equal((await fetch(url, { method: "POST", headers: { "x-admin-key": "ops", "content-type": "application/json" }, body: JSON.stringify({ start_at: "2026-12-21T13:00:00Z" }) })).status, 409);
+  const result = await fetch(url, { method: "POST", headers: { "x-admin-key": "ops", "content-type": "application/json" }, body: JSON.stringify({ start_at: "2026-12-21T13:00:00Z", override: true, override_note: "Operations confirmed the remaining testers are joining today." }) }).then((r) => r.json());
+  assert.equal(result.ok, true); assert.equal(updates[0].test_status, "testing"); assert.equal(events[0].type, "test_started"); assert.equal(events[0].visibleToClient, true);
+});
+
+test("restart count is admin-only and requires a reason", async (t) => {
+  const app = express(); app.use(express.json());
+  app.use("/api/project-testing", createProjectTestingRouter({
+    isAdmin: (req) => req.headers["x-admin-key"] === "ops", validateSession: async () => null, getProjectById: async () => ({ id: "p-restart", test_timezone: "UTC" }),
+    updateFields: async (_id, fields) => ({ id: "p-restart", ...fields }), addProjectEvent: async (_id, event) => event,
+    ensureSchema: async () => {}, checkRateLimit: () => true,
+  }));
+  const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+  t.after(() => new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve())));
+  const url = `http://127.0.0.1:${server.address().port}/api/project-testing/p-restart/restart`;
+  const missingReason = await fetch(url, { method: "POST", headers: { "x-admin-key": "ops", "content-type": "application/json" }, body: "{}" });
+  const unauthenticated = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: "Tester count fell below the required minimum." }) });
+  assert.equal(missingReason.status, 400);
+  assert.equal(unauthenticated.status, 401);
+});

@@ -976,19 +976,23 @@ export async function ensureProjectTestingSchema() {
   if (!projectTestingSchemaPromise) {
     projectTestingSchemaPromise = (async () => {
       const definitions = {
-        platform: "TEXT NOT NULL DEFAULT 'android'", tier: "TEXT NOT NULL DEFAULT 'starter'", app_name: "TEXT", package_id: "TEXT", bundle_id: "TEXT", test_track: "TEXT", test_start_date: "DATE", test_timezone: "TEXT NOT NULL DEFAULT 'UTC'", test_length_days: "INTEGER NOT NULL DEFAULT 14", test_status: "TEXT NOT NULL DEFAULT 'onboarding'", target_testers: "INTEGER NOT NULL DEFAULT 12", report_url: "TEXT", payment_flag: "TEXT NOT NULL DEFAULT 'none'", is_test: "BOOLEAN NOT NULL DEFAULT FALSE",
+        platform: "TEXT NOT NULL DEFAULT 'android'", tier: "TEXT NOT NULL DEFAULT 'starter'", app_name: "TEXT", package_id: "TEXT", bundle_id: "TEXT", test_track: "TEXT", test_start_date: "DATE", test_started_at: "TIMESTAMPTZ", test_restart_reason: "TEXT", test_timezone: "TEXT NOT NULL DEFAULT 'UTC'", test_length_days: "INTEGER NOT NULL DEFAULT 14", test_status: "TEXT NOT NULL DEFAULT 'onboarding'", target_testers: "INTEGER NOT NULL DEFAULT 12", report_url: "TEXT", payment_flag: "TEXT NOT NULL DEFAULT 'none'", is_test: "BOOLEAN NOT NULL DEFAULT FALSE",
       };
       for (const [column, definition] of Object.entries(definitions)) {
         if (!/^[a-z_]+$/.test(column)) throw new Error("Invalid project test column");
         await db().query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS ${column} ${definition}`);
       }
       await db()`UPDATE projects SET platform='android' WHERE platform IS NULL OR platform NOT IN ('android','ios')`;
-      await db()`UPDATE projects SET test_status='onboarding' WHERE test_status IS NULL OR test_status NOT IN ('onboarding','recruiting','testing','at_risk','report_ready','complete')`;
+      await db()`UPDATE projects SET test_status='onboarding' WHERE test_status IS NULL OR test_status NOT IN ('onboarding','recruiting','ready_to_start','testing','at_risk','report_ready','complete')`;
+      await db()`DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname='projects_test_status_check') THEN ALTER TABLE projects DROP CONSTRAINT projects_test_status_check; END IF; ALTER TABLE projects ADD CONSTRAINT projects_test_status_check CHECK (test_status IN ('onboarding','recruiting','ready_to_start','testing','at_risk','report_ready','complete')); EXCEPTION WHEN duplicate_object THEN NULL; END $$`;
       await db()`CREATE TABLE IF NOT EXISTS project_testers (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, handle TEXT NOT NULL CHECK (char_length(handle) BETWEEN 1 AND 80), discord_handle TEXT CHECK (discord_handle IS NULL OR char_length(discord_handle)<=80), status TEXT NOT NULL DEFAULT 'opted_in' CHECK (status IN ('opted_in','dropped','replaced')), added_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, dropped_at TIMESTAMPTZ, replaced_by_id BIGINT REFERENCES project_testers(id) ON DELETE SET NULL)`;
       await db()`CREATE INDEX IF NOT EXISTS project_testers_project_idx ON project_testers(project_id,status)`;
       await db()`CREATE TABLE IF NOT EXISTS project_daily_counts (project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, date DATE NOT NULL, opted_in_count INTEGER NOT NULL CHECK (opted_in_count BETWEEN 0 AND 500), note TEXT CHECK (note IS NULL OR char_length(note)<=1000), recorded_by TEXT NOT NULL, PRIMARY KEY(project_id,date))`;
       await db()`CREATE TABLE IF NOT EXISTS project_events (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, type TEXT NOT NULL, actor TEXT NOT NULL, summary TEXT NOT NULL CHECK (char_length(summary) BETWEEN 1 AND 2000), visible_to_client BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
       await db()`CREATE INDEX IF NOT EXISTS project_events_project_idx ON project_events(project_id,created_at DESC)`;
+      await db()`CREATE TABLE IF NOT EXISTS project_report_items (id BIGSERIAL PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, key TEXT NOT NULL, label TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_progress','pass','info')), value TEXT, visible_to_client BOOLEAN NOT NULL DEFAULT TRUE, sort INTEGER NOT NULL DEFAULT 0, UNIQUE(project_id,key))`;
+      await db()`CREATE INDEX IF NOT EXISTS project_report_items_project_idx ON project_report_items(project_id,sort)`;
+      await db()`INSERT INTO project_report_items(project_id,key,label,status,sort) SELECT p.id,v.key,v.label,'pending',v.sort FROM projects p CROSS JOIN (VALUES ('tester_participation','Tester Participation',1),('basic_completion_report','Basic Completion Report',2),('ux_friction_review','UX Friction Review',3),('bug_discovery','Bug Discovery',4),('device_compatibility','Device Compatibility',5),('regression_testing','Regression Testing',6),('launch_readiness','Launch Readiness',7)) v(key,label,sort) WHERE (p.tier='starter' AND v.key IN ('tester_participation','basic_completion_report')) OR (p.tier='intelligence' AND v.key IN ('tester_participation','basic_completion_report','ux_friction_review','bug_discovery')) OR (p.tier='assurance') ON CONFLICT(project_id,key) DO NOTHING`;
       await db()`CREATE TABLE IF NOT EXISTS project_testing_schema_versions (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)`;
       await db()`CREATE TABLE IF NOT EXISTS whop_unmatched_payments (payment_id TEXT PRIMARY KEY, event_id TEXT NOT NULL, payment JSONB NOT NULL, received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, attached_project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, attached_at TIMESTAMPTZ, attached_by TEXT)`;
       const firstBackfill = await db().query(`INSERT INTO project_testing_schema_versions(version) VALUES ('002_project_testing') ON CONFLICT DO NOTHING RETURNING version`);
@@ -996,6 +1000,7 @@ export async function ensureProjectTestingSchema() {
         await db()`UPDATE projects SET tier=CASE WHEN LOWER(COALESCE(service,'')) LIKE '%assurance%' THEN 'assurance' WHEN LOWER(COALESCE(service,'')) LIKE '%intelligence%' THEN 'intelligence' ELSE 'starter' END`;
         await db()`UPDATE projects SET target_testers=CASE tier WHEN 'assurance' THEN 30 WHEN 'intelligence' THEN 20 ELSE 12 END`;
       }
+      await db()`INSERT INTO project_testing_schema_versions(version) VALUES ('004_client_portal_redesign') ON CONFLICT DO NOTHING`;
     })().catch((error) => { projectTestingSchemaPromise = null; throw error; });
   }
   return projectTestingSchemaPromise;
@@ -1004,7 +1009,7 @@ export async function ensureProjectTestingSchema() {
 export async function getProjectTestingSchemaStatus() {
   await ensureProjectTestingSchema();
   const rows = await db()`SELECT version, applied_at FROM project_testing_schema_versions ORDER BY version`;
-  return { applied: rows, required: ["002_project_testing"], tables: ["project_testers", "project_daily_counts", "project_events", "whop_unmatched_payments"] };
+  return { applied: rows, required: ["002_project_testing", "004_client_portal_redesign"], tables: ["project_testers", "project_daily_counts", "project_events", "project_report_items", "whop_unmatched_payments"] };
 }
 export async function saveUnmatchedWhopPayment(paymentId, eventId, payment) {
   await ensureProjectTestingSchema();
@@ -1026,12 +1031,13 @@ export async function deleteTestProject(projectId) {
 }
 export async function getProjectTestData(projectId, clientVisibleOnly = false) {
   await ensureProjectTestingSchema();
-  const [testers, counts, events] = await Promise.all([
+  const [testers, counts, events, reportItems] = await Promise.all([
     clientVisibleOnly ? Promise.resolve([]) : db()`SELECT id,project_id,handle,discord_handle,status,added_at,dropped_at,replaced_by_id FROM project_testers WHERE project_id=${projectId} ORDER BY added_at ASC`,
     db()`SELECT project_id,date::text AS date,opted_in_count AS "optedInCount",note,recorded_by AS "recordedBy" FROM project_daily_counts WHERE project_id=${projectId} ORDER BY date ASC`,
     clientVisibleOnly ? db()`SELECT id,project_id,type,actor,summary,visible_to_client,created_at FROM project_events WHERE project_id=${projectId} AND visible_to_client=true ORDER BY created_at DESC LIMIT 200` : db()`SELECT id,project_id,type,actor,summary,visible_to_client,created_at FROM project_events WHERE project_id=${projectId} ORDER BY created_at DESC LIMIT 200`,
+    clientVisibleOnly ? db()`SELECT id,project_id,key,label,status,value,visible_to_client,sort FROM project_report_items WHERE project_id=${projectId} AND visible_to_client=true ORDER BY sort,id` : db()`SELECT id,project_id,key,label,status,value,visible_to_client,sort FROM project_report_items WHERE project_id=${projectId} ORDER BY sort,id`,
   ]);
-  return { testers, counts, events };
+  return { testers, counts, events, reportItems };
 }
 
 export async function addProjectTester(projectId, { handle, discordHandle = null }) {
@@ -1056,9 +1062,9 @@ export async function addProjectEvent(projectId, { type, actor, summary, visible
 }
 export async function updateProjectTestingFields(projectId, fields) {
   await ensureProjectTestingSchema();
-  const columns = ["platform","tier","app_name","package_id","bundle_id","test_track","test_start_date","test_timezone","test_length_days","test_status","target_testers","report_url","payment_flag","is_test"];
+  const columns = ["platform","tier","app_name","package_id","bundle_id","test_track","test_start_date","test_started_at","test_restart_reason","test_timezone","test_length_days","test_status","target_testers","report_url","payment_flag","is_test"];
   const values = columns.map((key) => fields[key] ?? null);
-  const rows = await db()`UPDATE projects SET platform=COALESCE(${values[0]},platform),tier=COALESCE(${values[1]},tier),app_name=COALESCE(${values[2]},app_name),package_id=COALESCE(${values[3]},package_id),bundle_id=COALESCE(${values[4]},bundle_id),test_track=COALESCE(${values[5]},test_track),test_start_date=COALESCE(NULLIF(${values[6]}, '')::date,test_start_date),test_timezone=COALESCE(${values[7]},test_timezone),test_length_days=COALESCE(${values[8]}::integer,test_length_days),test_status=COALESCE(${values[9]},test_status),target_testers=COALESCE(${values[10]}::integer,target_testers),report_url=COALESCE(${values[11]},report_url),payment_flag=COALESCE(${values[12]},payment_flag),is_test=COALESCE(${values[13]}::boolean,is_test),updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
+  const rows = await db()`UPDATE projects SET platform=COALESCE(${values[0]},platform),tier=COALESCE(${values[1]},tier),app_name=COALESCE(${values[2]},app_name),package_id=COALESCE(${values[3]},package_id),bundle_id=COALESCE(${values[4]},bundle_id),test_track=COALESCE(${values[5]},test_track),test_start_date=COALESCE(NULLIF(${values[6]}, '')::date,test_start_date),test_started_at=COALESCE(NULLIF(${values[7]}, '')::timestamptz,test_started_at),test_restart_reason=COALESCE(${values[8]},test_restart_reason),test_timezone=COALESCE(${values[9]},test_timezone),test_length_days=COALESCE(${values[10]}::integer,test_length_days),test_status=COALESCE(${values[11]},test_status),target_testers=COALESCE(${values[12]}::integer,target_testers),report_url=COALESCE(${values[13]},report_url),payment_flag=COALESCE(${values[14]},payment_flag),is_test=COALESCE(${values[15]}::boolean,is_test),updated_at=CURRENT_TIMESTAMP WHERE id=${projectId} RETURNING *`;
   return rows[0] || null;
 }
 export async function setProjectTestStatus(projectId, status) {

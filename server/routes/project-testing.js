@@ -2,7 +2,7 @@ import { Router } from "express";
 import { validateSession, getProjectById, ensureProjectTestingSchema, getProjectTestData, addProjectTester, changeProjectTester, saveProjectDailyCount, addProjectEvent, updateProjectTestingFields, setProjectTestStatus } from "../store.js";
 import { getPlatformJourney } from "../../src/test-program-rules.js";
 
-const TEST_STATUSES = new Set(["onboarding", "recruiting", "testing", "at_risk", "report_ready", "complete"]);
+const TEST_STATUSES = new Set(["onboarding", "recruiting", "ready_to_start", "testing", "at_risk", "report_ready", "complete"]);
 const PAYMENT_FLAGS = new Set(["none", "refunded", "disputed"]);
 const PLATFORMS = new Set(["android", "ios"]);
 const TIERS = new Set(["starter", "intelligence", "assurance"]);
@@ -15,6 +15,11 @@ function getToken(req) { const value = req.headers.authorization || ""; return v
 function clientKey(req) { return String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "anonymous").split(",")[0].trim(); }
 function validDate(value) { if (!VALID_DATE.test(String(value || ""))) return false; const date = new Date(`${value}T00:00:00.000Z`); return !Number.isNaN(date.getTime()) && date.toISOString().slice(0,10) === value; }
 function validTimezone(value) { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } }
+function localDate(instant, timezone) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 function validUrl(value) { try { const url = new URL(value); return url.protocol === "https:"; } catch { return false; } }
 function boundedText(value, max) { return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max; }
 const testingRateBuckets = new Map();
@@ -60,7 +65,10 @@ export function createProjectTestingRouter(deps = {}) {
       const counts = data.counts || [];
       const today = new Date();
       const journey = project.test_start_date ? getPlatformJourney({ platform: project.platform || "android", testStartDate: String(project.test_start_date).slice(0,10), testLengthDays: project.test_length_days || 14, testTimezone: project.test_timezone || "UTC", counts, now: today }) : null;
-      return res.json({ ok: true, project: admin ? project : { id: project.id, platform: project.platform, tier: project.tier, app_name: project.app_name, package_id: project.package_id, bundle_id: project.bundle_id, test_track: project.test_track, test_start_date: project.test_start_date, test_timezone: project.test_timezone, test_length_days: project.test_length_days, test_status: project.test_status, target_testers: project.target_testers, report_url: project.report_url }, ...data, journey });
+      const latestCount = counts.at(-1)?.optedInCount ?? 0;
+      const displayStatus = !project.test_start_date && latestCount >= (project.target_testers || 12) ? "ready_to_start" : project.test_status;
+      const safeProject = { id: project.id, platform: project.platform, tier: project.tier, app_name: project.app_name, package_id: project.package_id, bundle_id: project.bundle_id, test_track: project.test_track, test_start_date: project.test_start_date, test_started_at: project.test_started_at, test_restart_reason: project.test_restart_reason, test_timezone: project.test_timezone, test_length_days: project.test_length_days, test_status: displayStatus, target_testers: project.target_testers, report_url: project.report_url };
+      return res.json({ ok: true, project: admin ? { ...project, test_status: displayStatus } : safeProject, ...data, journey });
     } catch (error) { console.error("[project-testing/read]", error?.message || "unknown"); return safeError(res, 500, "Could not load testing details."); }
   });
 
@@ -93,6 +101,40 @@ export function createProjectTestingRouter(deps = {}) {
       for (const [key, value] of Object.entries(fields)) if (before[key] !== value) await event(req.params.id, { type: key === "payment_flag" ? "payment_flag_changed" : key === "test_status" ? "test_status_changed" : "project_field_changed", actor: req.testingActor, summary: `${key} changed from ${String(before[key] ?? "—")} to ${String(value)}`, visibleToClient: false });
       return res.json({ ok: true, project: updated });
     } catch (error) { console.error("[project-testing/update]", error?.message || "unknown"); return safeError(res, 500, "Could not update testing details."); }
+  });
+
+  router.post("/:id/start", async (req, res) => {
+    if (!req.testingAdmin) return safeError(res, 403, "Admin access required.");
+    const project = await getProject(req.params.id);
+    if (!project) return safeError(res, 404, "Project not found.");
+    const startAt = req.body?.start_at ? new Date(req.body.start_at) : new Date();
+    if (Number.isNaN(startAt.getTime())) return safeError(res, 400, "Use a valid start date and time.");
+    const target = Number(project.target_testers || 12);
+    const data = await getData(project.id, false);
+    const joined = data.counts?.at(-1)?.optedInCount ?? 0;
+    if (joined < target && req.body?.override !== true) return res.status(409).json({ ok: false, code: "TESTER_TARGET_NOT_MET", error: `Only ${joined} of ${target} testers have opted in. Confirm an override with a note to start anyway.` });
+    if (joined < target && !boundedText(req.body?.override_note, 1000)) return safeError(res, 400, "An override note is required when starting below the tester target.");
+    try {
+      const startDate = localDate(startAt, project.test_timezone || "UTC");
+      const updated = await (deps.updateFields || updateProjectTestingFields)(project.id, { test_start_date: startDate, test_started_at: startAt.toISOString(), test_status: "testing" });
+      await event(project.id, { type: "test_started", actor: req.testingActor, summary: `Testing started on ${startDate}${joined < target ? ` below target (${joined}/${target}); override: ${String(req.body.override_note).trim()}` : ""}`, visibleToClient: true });
+      return res.json({ ok: true, project: updated });
+    } catch (error) { console.error("[project-testing/start]", error?.message || "unknown"); return safeError(res, 500, "Could not start the test."); }
+  });
+
+  router.post("/:id/restart", async (req, res) => {
+    if (!req.testingAdmin) return safeError(res, 403, "Admin access required.");
+    if (!boundedText(req.body?.reason, 1000)) return safeError(res, 400, "A restart reason is required.");
+    const project = await getProject(req.params.id);
+    if (!project) return safeError(res, 404, "Project not found.");
+    const startAt = req.body?.start_at ? new Date(req.body.start_at) : new Date();
+    if (Number.isNaN(startAt.getTime())) return safeError(res, 400, "Use a valid start date and time.");
+    try {
+      const startDate = localDate(startAt, project.test_timezone || "UTC");
+      const updated = await (deps.updateFields || updateProjectTestingFields)(project.id, { test_start_date: startDate, test_started_at: startAt.toISOString(), test_restart_reason: String(req.body.reason).trim(), test_status: "testing" });
+      await event(project.id, { type: "test_restarted", actor: req.testingActor, summary: `Testing count restarted from ${startDate}: ${String(req.body.reason).trim()}`, visibleToClient: true });
+      return res.json({ ok: true, project: updated });
+    } catch (error) { console.error("[project-testing/restart]", error?.message || "unknown"); return safeError(res, 500, "Could not restart the test."); }
   });
 
   router.post("/:id/testers", async (req, res) => {
