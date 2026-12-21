@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiBase, getSession } from "../auth.js";
 import { formatPortalDate, elapsedPortalDays } from "../portal-date.js";
+import { getClientTestingProgress } from "../client-testing-progress.js";
 import "./ClientTestingDashboard.css";
 
 const MOCKS = {
@@ -17,14 +18,6 @@ const accepted = ".png,.jpg,.jpeg,.webp,.pdf,.csv,.docx,.txt";
 
 function getHeaders(json=true) { const token=getSession()?.token; return { ...(json?{"Content-Type":"application/json"}:{}), ...(token?{Authorization:`Bearer ${token}`}:{}) }; }
 function putWithProgress(url,file,onProgress){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",url);xhr.setRequestHeader("Content-Type",file.type);xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.max(1,Math.min(95,Math.round(e.loaded/e.total*90))))};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Secure upload failed. Please retry."));xhr.onerror=()=>reject(new Error("Network error while uploading. Please retry."));xhr.send(file);});}
-function progressFor(data) {
-  if (data.journey?.progress != null) return Math.min(100,Math.max(0,Math.round(data.journey.progress)));
-  if (data.journey?.day) return Math.min(100,Math.round((data.journey.day/data.journey.totalDays)*100));
-  const p=data.project||data, length=Number(p.test_length_days)||14;
-  if (p.test_start_date) { const elapsed=elapsedPortalDays(p.test_start_date); if (elapsed!==null) return Math.min(100,Math.round(elapsed/length*100)); }
-  const done=(data.items||data.checklist||[]).filter(x=>x.status==="done").length, total=(data.items||data.checklist||[]).filter(x=>x.required).length;
-  return total?Math.round(done/total*100):0;
-}
 function Ring({value,label}) { const r=39,c=2*Math.PI*r; return <div className="ct-ring" aria-label={`${value}% complete`}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r={r} className="ct-ring-track"/><circle cx="50" cy="50" r={r} className="ct-ring-value" style={{strokeDasharray:`${c*value/100} ${c}`,transform:"rotate(-90deg)",transformOrigin:"50% 50%"}}/></svg><div className="ct-ring-text"><strong>{label}</strong><span>{value}%</span></div></div>; }
 function fileSize(bytes=0){return bytes<1024*1024?`${Math.max(1,Math.round(bytes/1024))} KB`:`${(bytes/1024/1024).toFixed(1)} MB`;}
 
@@ -46,7 +39,7 @@ export default function ClientTestingDashboard({project,onChat,onFeedbackSubmitt
   },[projectId,Boolean(mock)]);
   useEffect(()=>{load();const timer=setInterval(load,20000);return()=>clearInterval(timer);},[load]);
   const items=data?.items||data?.checklist||[];const links=data?.links||[];const files=data?.files||[];const activity=(data?.events||data?.updates||[]).filter(x=>x.visible_to_client!==false);
-  const p=data?.project||{};const status=p.test_status||"onboarding";const platform=p.platform||"android";const progress=useMemo(()=>data?progressFor(data):0,[data]);
+  const p=data?.project||{};const status=p.test_status||"onboarding";const platform=p.platform||"android";const progress=useMemo(()=>data?getClientTestingProgress(data):0,[data]);
   const required=items.filter(i=>i.required);const done=required.filter(i=>i.status==="done").length;const next=items.find(i=>i.required&&i.status!=="done");
   const reportItems=data?.reportItems||[];const count=(data?.counts||[]).at(-1)?.optedInCount??(data?.counts||[]).at(-1)?.opted_in_count??0;const target=p.target_testers||12;const elapsedTestDays=elapsedPortalDays(p.test_start_date);const day=data?.journey?.day||Math.max(1,Math.min(p.test_length_days||14,(elapsedTestDays??0)+1));const daysLeft=Math.max(0,(p.test_length_days||14)-day);const complete=status==="complete";const bufferLabel=platform==="ios"?(data?.journey?.countStatus==="not_logged"?"Awaiting first update":"Window active"):({safe:"Healthy buffer",low_buffer:"Low buffer",at_risk:"At risk",not_running:"Below minimum",not_logged:"Awaiting count"}[data?.journey?.countStatus]|| (count>=15?"Healthy buffer":count>=13?"Low buffer":count===12?"At risk":"Needs attention"));
   async function request(path,method="POST",body){const res=await fetch(`${apiBase}${path}`,{method,headers:getHeaders(),body:body===undefined?undefined:JSON.stringify(body)});const result=await res.json();if(!res.ok||!result.ok)throw new Error(result.error||"The request could not be completed.");return result;}
