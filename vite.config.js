@@ -126,13 +126,14 @@ export default defineConfig({
       },
       includeAssets: ['favicon.svg', 'logo.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'T&R Labs',
-        short_name: 'T&R Labs',
-        description: 'Real-user app testing, Google Play closed-testing support, TestFlight participation, and QA reports.',
-        theme_color: '#0b0f19',
-        background_color: '#0b0f19',
+        name: 'T&R Labs Client Portal',
+        short_name: 'T&R Portal',
+        description: 'A private workspace for your T&R Labs launch.',
+        theme_color: '#071321',
+        background_color: '#071321',
         display: 'standalone',
-        start_url: '/',
+        start_url: '/portal',
+        scope: '/',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -142,13 +143,7 @@ export default defineConfig({
       workbox: {
         cacheId: 'tr-agency-v2',
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ request }) => request.destination === 'image',
-            handler: 'CacheFirst',
-            options: { cacheName: 'images', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } }
-          }
-        ]
+        runtimeCaching: []
       }
     })
   ],

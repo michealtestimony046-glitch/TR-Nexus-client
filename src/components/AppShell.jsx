@@ -56,6 +56,13 @@ const TABS_LOGGED_IN = [
   { to: "/portal", label: "Portal", icon: Icon.portal, primary: true },
 ];
 
+const PORTAL_TABS = [
+  { to: "/portal", label: "Overview", icon: Icon.home, end: true },
+  { to: "/portal?view=projects", label: "Projects", icon: Icon.grid },
+  { to: "/portal?view=messages", label: "Messages", icon: Icon.send },
+  { to: "/settings", label: "Settings", icon: Icon.portal },
+];
+
 const RESOURCE_LINKS = [
   { to: "/streak-checker", label: "Streak Checker" },
   { to: "/faq", label: "FAQ" },
@@ -250,7 +257,7 @@ export default function AppShell({ children }) {
 
   const isPortal = location.pathname === "/portal";
   const isHome = location.pathname === "/";
-  const bottomTabs = session ? TABS_LOGGED_IN : TABS;
+  const bottomTabs = isPortal ? PORTAL_TABS : (session ? TABS_LOGGED_IN : TABS);
   const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
   const mobileLinks = [...TABS, ...resourceLinks];
   const closeMobileMenu = () => setMobileMenuOpen(false);
@@ -265,9 +272,26 @@ export default function AppShell({ children }) {
   const currentBottomLabel = currentBottomPage?.label || "Current page";
 
   return (
-    <div className={`shell${isHome ? " home-shell" : ""}`}>
+    <div className={`shell${isHome ? " home-shell" : ""}${isPortal ? " portal-shell" : ""}`}>
       <ChristmasPromoBanner />
       <ChristmasTheme />
+      {isPortal && (
+        <aside className="portal-workspace-sidebar" aria-label="Client workspace">
+          <Link to="/portal" className="portal-workspace-brand"><ChristmasBrandMark /><span><b>WORKSPACE</b><small>T&amp;R Labs</small></span></Link>
+          <div className="portal-workspace-nav-label">Workspace</div>
+          <nav className="portal-workspace-nav" aria-label="Workspace sections">
+            <NavLink to="/portal" end><span aria-hidden="true">⌂</span>Overview</NavLink>
+            <NavLink to="/portal?view=projects"><span aria-hidden="true">▦</span>Projects</NavLink>
+            <NavLink to="/portal?view=messages"><span aria-hidden="true">◌</span>Messages{totalUnread > 0 && <em>{totalUnread}</em>}</NavLink>
+            <NavLink to="/settings"><span aria-hidden="true">⚙</span>Settings</NavLink>
+          </nav>
+          <div className="portal-workspace-profile">
+            <span className="portal-avatar">{accountLabel(session).slice(0, 2).toUpperCase()}</span>
+            <span><b>{accountLabel(session)}</b><small>{session?.email || "Client account"}</small></span>
+            <button type="button" aria-label="Sign out" onClick={() => { logout(); navigate("/login"); }}>↗</button>
+          </div>
+        </aside>
+      )}
       <nav className={`nav${mobileMenuOpen ? " mobile-nav-menu-open" : ""}`}>
           <div className="container nav-inner">
             <Brand />
@@ -338,6 +362,8 @@ export default function AppShell({ children }) {
             </div>
           )}
       </nav>
+
+      {isPortal && <div className="portal-mobile-topbar"><Link to="/portal"><span className="portal-mobile-eyebrow">T&amp;R LABS / CLIENT PORTAL</span><strong>Workspace</strong></Link><span className="portal-avatar">{accountLabel(session).slice(0, 2).toUpperCase()}</span></div>}
 
       <main className="shell-main">{children}</main>
 
