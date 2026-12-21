@@ -1,35 +1,170 @@
-:root { --workspace-sidebar: 252px; }
-.portal-shell { background: radial-gradient(900px 520px at 14% -8%, rgba(56,189,248,.12), transparent 62%), #071321; }
-.portal-shell .nav { display: none; }
-.portal-shell .shell-main { margin-left: var(--workspace-sidebar); min-height: 100vh; }
-.portal-workspace-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 80; width: var(--workspace-sidebar); display: flex; flex-direction: column; padding: 28px 18px 20px; background: rgba(7,19,33,.86); border-right: 1px solid rgba(83,212,245,.13); backdrop-filter: blur(22px); }
-.portal-workspace-brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 30px; color: #e8f1f8; }
+:root {
+  --workspace-sidebar: 256px;
+  --portal-bg: #091722;
+  --portal-surface: #102431;
+  --portal-text: #edf4f4;
+  --portal-muted: #8ca4ae;
+  --portal-accent: #67d4c0;
+}
+
+.portal-shell { background: var(--portal-bg); color: var(--portal-text); color-scheme: dark; }
+.portal-shell .nav, .portal-shell .global-footer { display: none; }
+.portal-shell .shell-main { min-height: 100vh; margin-left: var(--workspace-sidebar); background: var(--portal-bg); }
+.portal-workspace-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 80; display: flex; width: var(--workspace-sidebar); flex-direction: column; padding: 28px 16px 20px; background: var(--portal-bg); border-right: 1px solid rgba(140,164,174,.16); }
+.portal-workspace-brand { display: flex; align-items: center; gap: 11px; padding: 4px 12px 34px; color: var(--portal-text); }
 .portal-workspace-brand img { width: 34px; height: 34px; border-radius: 9px; }
 .portal-workspace-brand b, .portal-workspace-brand small { display: block; }
-.portal-workspace-brand b { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .15em; color: #53d4f5; }
-.portal-workspace-brand small { margin-top: 3px; color: #91a6b8; font-size: 11px; }
-.portal-workspace-nav-label, .portal-mobile-eyebrow { padding: 0 12px 10px; color: #6f8b9f; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; }
-.portal-workspace-nav { display: grid; gap: 6px; }
-.portal-workspace-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 13px; color: #91a6b8; border: 1px solid transparent; border-radius: 12px; font-size: 13px; transition: .18s ease; }
-.portal-workspace-nav a span { width: 20px; color: #668296; text-align: center; font-size: 18px; }
-.portal-workspace-nav a:hover, .portal-workspace-nav a.active { color: #e8f8ff; background: linear-gradient(100deg, rgba(83,212,245,.16), rgba(83,212,245,.04)); border-color: rgba(83,212,245,.28); box-shadow: 0 0 24px rgba(83,212,245,.09); }
-.portal-workspace-nav a.active span { color: #53d4f5; }
-.portal-workspace-nav em { margin-left: auto; min-width: 20px; padding: 2px 6px; border-radius: 999px; background: #53d4f5; color: #06131e; font-size: 10px; font-style: normal; text-align: center; }
-.portal-workspace-profile { display: flex; align-items: center; gap: 9px; margin-top: auto; padding: 13px 10px; border: 1px solid rgba(83,212,245,.14); border-radius: 14px; background: rgba(255,255,255,.035); }
+.portal-workspace-brand b { color: var(--portal-accent); font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .14em; }
+.portal-workspace-brand small { margin-top: 4px; color: var(--portal-muted); font-size: 12px; }
+.portal-workspace-nav-label, .portal-mobile-eyebrow { padding: 0 12px 10px; color: var(--portal-muted); font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; }
+.portal-workspace-nav { display: grid; gap: 5px; }
+.portal-workspace-nav a { display: flex; min-height: 46px; align-items: center; gap: 12px; padding: 0 13px; border: 1px solid transparent; border-radius: 10px; color: var(--portal-muted); font-size: 14px; transition: background .18s ease, color .18s ease, border-color .18s ease; }
+.portal-workspace-nav a span { width: 20px; color: var(--portal-muted); text-align: center; font-size: 18px; }
+.portal-workspace-nav a:hover, .portal-workspace-nav a.active { border-color: rgba(103,212,192,.2); background: rgba(103,212,192,.09); color: var(--portal-text); }
+.portal-workspace-nav a.active span { color: var(--portal-accent); }
+.portal-workspace-nav em { min-width: 22px; margin-left: auto; padding: 3px 6px; border-radius: 999px; background: var(--portal-accent); color: var(--portal-bg); font-size: 10px; font-style: normal; font-weight: 800; text-align: center; }
+.portal-workspace-profile { display: flex; min-width: 0; align-items: center; gap: 10px; margin-top: auto; padding: 12px 8px; border: 1px solid rgba(140,164,174,.16); border-radius: 12px; background: var(--portal-surface); }
 .portal-workspace-profile > span:nth-child(2) { min-width: 0; flex: 1; }
 .portal-workspace-profile b, .portal-workspace-profile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.portal-workspace-profile b { color: #e8f1f8; font-size: 12px; }
-.portal-workspace-profile small { color: #71879a; font-size: 10px; margin-top: 2px; }
-.portal-workspace-profile button { border: 0; background: transparent; color: #71879a; font-size: 18px; padding: 8px; }
-.portal-avatar { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #53d4f5, #8be6c1); color: #06202a; font: 800 11px 'JetBrains Mono', monospace; }
+.portal-workspace-profile b { color: var(--portal-text); font-size: 12px; }
+.portal-workspace-profile small { margin-top: 3px; color: var(--portal-muted); font-size: 11px; }
+.portal-workspace-profile button { min-width: 40px; min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--portal-muted); font-size: 18px; }
+.portal-workspace-profile button:hover { background: rgba(103,212,192,.1); color: var(--portal-accent); }
+.portal-avatar { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid rgba(103,212,192,.32); border-radius: 50%; background: rgba(103,212,192,.12); color: var(--portal-accent); font: 700 11px 'JetBrains Mono', monospace; }
 .portal-mobile-topbar { display: none; }
-@media (max-width: 720px) {
-  .portal-shell .shell-main { margin-left: 0; padding-top: 72px; }
-  .portal-workspace-sidebar { display: none; }
-  .portal-mobile-topbar { position: fixed; inset: 0 0 auto; z-index: 80; display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 10px 18px; background: rgba(7,19,33,.84); border-bottom: 1px solid rgba(83,212,245,.14); backdrop-filter: blur(18px); }
-  .portal-mobile-topbar a { display: grid; gap: 2px; }
-  .portal-mobile-topbar strong { color: #e8f1f8; font-size: 16px; }
-  .portal-mobile-topbar .portal-mobile-eyebrow { padding: 0; font-size: 8px; color: #53d4f5; }
-  .portal-shell .bottom-nav { display: grid; }
+
+.portal-page { min-height: 100vh; padding: 46px 0 116px; background: var(--portal-bg); color: var(--portal-text); }
+.portal-page .container { width: min(100% - 64px, 1380px); max-width: 1380px; margin: 0 auto; }
+.portal-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 38px; padding-bottom: 28px; border-bottom: 1px solid rgba(140,164,174,.17); }
+.portal-header-copy .section-tag { color: var(--portal-accent); font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .14em; }
+.portal-header-copy .section-tag span { padding: 0 7px; color: var(--portal-muted); }
+.portal-greeting { margin: 12px 0 7px; color: var(--portal-text); font-size: clamp(28px, 3.2vw, 42px); font-weight: 650; letter-spacing: -.045em; line-height: 1.15; }
+.portal-greeting .accent { color: var(--portal-accent); }
+.portal-header-copy > p { margin: 0; color: var(--portal-muted); font-size: 14px; line-height: 1.55; }
+.portal-header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.portal-status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid rgba(103,212,192,.24); border-radius: 999px; background: rgba(103,212,192,.08); color: var(--portal-accent); font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .07em; }
+.portal-status-pill .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--portal-accent); }
+.portal-discord-connected { color: var(--portal-muted); font-size: 12px; }
+.portal-account-actions { display: flex; align-items: center; gap: 9px; }
+.portal-account-link, .portal-signout { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 0 13px; border: 1px solid rgba(140,164,174,.2); border-radius: 9px; background: transparent; color: var(--portal-text); font-size: 12px; font-weight: 600; }
+.portal-account-link:hover, .portal-signout:hover { border-color: rgba(103,212,192,.45); color: var(--portal-accent); }
+.portal-signout { cursor: pointer; }
+.portal-view-heading, .portal-messages-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 0 0 18px; }
+.portal-view-heading h3, .portal-messages-heading h3 { margin: 6px 0; color: var(--portal-text); font-size: clamp(22px, 2vw, 28px); letter-spacing: -.035em; }
+.portal-view-heading p, .portal-messages-heading p { margin: 0; color: var(--portal-muted); font-size: 13px; line-height: 1.55; }
+.portal-section-label { color: var(--portal-accent); font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+.portal-project-count { flex: 0 0 auto; padding: 7px 10px; border: 1px solid rgba(140,164,174,.18); border-radius: 999px; color: var(--portal-muted); font-size: 12px; }
+.portal-cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; margin-bottom: 20px; }
+.portal-card { width: 100%; min-height: 118px; padding: 16px; border: 1px solid rgba(140,164,174,.18); border-radius: 12px; background: var(--portal-surface); color: var(--portal-text); text-align: left; cursor: pointer; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
+.portal-card:hover { transform: translateY(-2px); border-color: rgba(103,212,192,.42); }
+.portal-card.selected { border-color: var(--portal-accent); background: rgba(103,212,192,.08); }
+.portal-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.portal-project-id { color: var(--portal-muted); font: 600 10px 'JetBrains Mono', monospace; }
+.portal-card-svc { margin-top: 15px; color: var(--portal-text); font-size: 16px; font-weight: 650; }
+.portal-card-meta { margin-top: 5px; color: var(--portal-muted); font-size: 12px; }
+.portal-detail { padding: clamp(16px, 2.2vw, 26px); border: 1px solid rgba(140,164,174,.18); border-radius: 14px; background: var(--portal-surface); }
+.portal-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid rgba(140,164,174,.16); }
+.portal-detail-id { color: var(--portal-muted); font: 600 10px 'JetBrains Mono', monospace; }
+.portal-detail-svc { margin-top: 6px; color: var(--portal-text); font-size: 20px; font-weight: 650; letter-spacing: -.025em; }
+.portal-detail-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .9fr); gap: 18px; margin-top: 20px; }
+.portal-detail-left, .portal-detail-right { min-width: 0; }
+.portal-timeline, .portal-trust, .portal-stats, .client-testing-dashboard { padding: 18px; border: 1px solid rgba(140,164,174,.16); border-radius: 12px; background: rgba(9,23,34,.5); }
+.portal-timeline .portal-section-label, .portal-trust .portal-section-label { margin-bottom: 14px; }
+.tl-step { display: flex; min-height: 52px; align-items: flex-start; gap: 12px; padding: 7px 0; color: var(--portal-muted); }
+.tl-step:not(:last-child) { border-bottom: 1px solid rgba(140,164,174,.1); }
+.tl-step.done { color: var(--portal-text); }
+.portal-init-another { margin-top: 20px; padding: 22px; border: 1px solid rgba(140,164,174,.16); border-radius: 12px; background: var(--portal-surface); }
+.portal-init-another h3 { margin: 6px 0; color: var(--portal-text); }
+.portal-init-another p { color: var(--portal-muted); font-size: 13px; line-height: 1.55; }
+.portal-empty { padding: 42px 20px; border: 1px solid rgba(140,164,174,.16); border-radius: 14px; background: var(--portal-surface); text-align: center; }
+.portal-empty h3 { color: var(--portal-text); }
+.portal-empty p { color: var(--portal-muted); }
+.portal-loading { display: grid; min-height: 220px; place-content: center; gap: 14px; color: var(--portal-muted); text-align: center; }
+.portal-messages-view { padding: clamp(16px, 2.2vw, 26px); border: 1px solid rgba(140,164,174,.18); border-radius: 14px; background: var(--portal-surface); }
+.portal-messages-layout { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.6fr); gap: 18px; margin-top: 20px; }
+.portal-message-projects { display: grid; align-content: start; gap: 8px; }
+.portal-message-project { display: flex; min-height: 68px; align-items: center; gap: 11px; padding: 10px; border: 1px solid rgba(140,164,174,.16); border-radius: 10px; background: var(--portal-bg); color: var(--portal-text); text-align: left; cursor: pointer; }
+.portal-message-project:hover, .portal-message-project.selected { border-color: rgba(103,212,192,.4); background: rgba(103,212,192,.07); }
+.portal-message-project-mark { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 9px; background: rgba(103,212,192,.12); color: var(--portal-accent); font-weight: 700; }
+.portal-message-project-copy { display: grid; min-width: 0; gap: 4px; }
+.portal-message-project-copy strong, .portal-message-project-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-message-project-copy strong { font-size: 12px; }
+.portal-message-project-copy small { color: var(--portal-muted); font: 10px 'JetBrains Mono', monospace; }
+.portal-message-current { width: 7px; height: 7px; flex: 0 0 7px; margin-left: auto; border-radius: 50%; background: var(--portal-accent); }
+.portal-message-preview { min-height: 310px; padding: 16px; border: 1px solid rgba(140,164,174,.16); border-radius: 11px; background: var(--portal-bg); }
+.portal-message-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid rgba(140,164,174,.14); }
+.portal-message-preview-head > div { display: grid; gap: 5px; }
+.portal-message-preview-head small { color: var(--portal-muted); font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .1em; }
+.portal-message-preview-head strong { color: var(--portal-text); font-size: 14px; }
+.portal-message-list { display: grid; gap: 9px; padding: 14px 0; }
+.portal-message-preview-item { max-width: 84%; padding: 10px 12px; border: 1px solid rgba(140,164,174,.15); border-radius: 10px; background: var(--portal-surface); }
+.portal-message-preview-item.from-client { justify-self: end; border-color: rgba(103,212,192,.22); }
+.portal-message-meta { display: flex; justify-content: space-between; gap: 14px; color: var(--portal-muted); font-size: 10px; }
+.portal-message-meta strong { color: var(--portal-text); }
+.portal-message-preview-item p { margin: 6px 0 0; color: var(--portal-text); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.portal-message-empty { display: grid; min-height: 180px; align-content: center; justify-items: center; text-align: center; }
+.portal-message-empty strong { margin-top: 8px; color: var(--portal-text); }
+.portal-message-empty p { max-width: 300px; color: var(--portal-muted); font-size: 12px; line-height: 1.55; }
+.portal-message-compose { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; padding: 0 12px; border: 1px solid rgba(103,212,192,.24); border-radius: 8px; background: rgba(103,212,192,.08); color: var(--portal-accent); font-size: 12px; font-weight: 650; cursor: pointer; }
+.portal-message-compose:hover { background: rgba(103,212,192,.14); }
+.portal-open-chat { min-height: 44px; }
+.portal-unread-count { margin-left: 8px; }
+.portal-shell button:focus-visible, .portal-shell a:focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 3px; }
+
+@media (max-width: 960px) {
+  :root { --workspace-sidebar: 224px; }
+  .portal-page .container { width: min(100% - 40px, 1380px); }
+  .portal-detail-grid { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .portal-workspace-nav a { transition: none; } }
+@media (max-width: 720px) {
+  .portal-shell .shell-main { margin-left: 0; padding-top: 66px; }
+  .portal-workspace-sidebar { display: none; }
+  .portal-mobile-topbar { position: fixed; inset: 0 0 auto; z-index: 80; display: flex; min-height: 64px; align-items: center; justify-content: space-between; padding: max(9px, env(safe-area-inset-top)) 18px 9px; border-bottom: 1px solid rgba(140,164,174,.16); background: rgba(9,23,34,.96); backdrop-filter: blur(16px); }
+  .portal-mobile-topbar a { display: grid; gap: 3px; }
+  .portal-mobile-topbar strong { color: var(--portal-text); font-size: 15px; }
+  .portal-mobile-topbar .portal-mobile-eyebrow { padding: 0; color: var(--portal-accent); font-size: 9px; }
+  .portal-page { padding: 24px 0 106px; }
+  .portal-page .container { width: min(100% - 32px, 1380px); }
+  .portal-header { align-items: flex-start; gap: 15px; margin-bottom: 24px; padding-bottom: 20px; }
+  .portal-header-copy { min-width: 0; }
+  .portal-header-copy .section-tag { font-size: 9px; }
+  .portal-greeting { margin-top: 10px; font-size: clamp(25px, 7vw, 32px); }
+  .portal-header-copy > p { max-width: 290px; font-size: 12px; }
+  .portal-header-right { align-items: flex-end; gap: 10px; }
+  .portal-status-pill { max-width: 150px; padding: 7px 9px; font-size: 8px; white-space: nowrap; }
+  .portal-account-actions { flex-direction: column; gap: 6px; }
+  .portal-account-link, .portal-signout { min-height: 40px; padding: 0 10px; font-size: 11px; }
+  .portal-discord-connected { max-width: 150px; font-size: 10px; text-align: right; }
+  .portal-view-heading, .portal-messages-heading { align-items: flex-start; }
+  .portal-view-heading h3, .portal-messages-heading h3 { font-size: 23px; }
+  .portal-project-count { margin-top: 2px; font-size: 11px; }
+  .portal-cards-row { grid-template-columns: 1fr; gap: 9px; }
+  .portal-card { min-height: 106px; padding: 14px; }
+  .portal-detail { padding: 15px; }
+  .portal-detail-header { align-items: flex-start; }
+  .portal-detail-svc { font-size: 18px; }
+  .portal-detail-grid { gap: 12px; }
+  .portal-messages-layout { grid-template-columns: 1fr; gap: 12px; }
+  .portal-message-projects { display: flex; overflow-x: auto; padding-bottom: 3px; }
+  .portal-message-project { min-width: 185px; }
+  .portal-message-preview { min-height: 280px; padding: 12px; }
+  .portal-message-preview-item { max-width: 96%; }
+  .portal-messages-heading { flex-direction: column; align-items: stretch; }
+  .portal-open-chat { width: 100%; }
+  .portal-shell .bottom-nav { position: fixed; inset: auto 0 0; z-index: 90; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 7px 10px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(140,164,174,.2); background: rgba(16,36,49,.98); backdrop-filter: blur(18px); }
+  .portal-shell .bottom-nav-current { display: none; }
+  .portal-shell .bottom-nav .bn-tab { display: grid; min-width: 0; min-height: 52px; align-content: center; justify-items: center; gap: 4px; border-radius: 9px; color: var(--portal-muted); }
+  .portal-shell .bottom-nav .bn-tab.active { background: rgba(103,212,192,.1); color: var(--portal-accent); }
+  .portal-shell .bottom-nav .bn-ico { display: grid; place-items: center; }
+  .portal-shell .bottom-nav .bn-ico svg { width: 19px; height: 19px; }
+  .portal-shell .bottom-nav .bn-lbl { font-size: 10px; }
+}
+@media (max-width: 390px) {
+  .portal-header { flex-direction: column; }
+  .portal-header-right { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+  .portal-account-actions { flex-direction: row; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-workspace-nav a, .portal-card { transition: none; }
+  .portal-card:hover { transform: none; }
+}

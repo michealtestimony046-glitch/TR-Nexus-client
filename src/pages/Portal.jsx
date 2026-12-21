@@ -227,8 +227,9 @@ function PaymentBadge({ payment }) {
 function ProjectCard({ project, selected, onClick }) {
   return (
     <button
-      className={`portal-card${selected ? " selected" : ""}`}
-      onClick={onClick}
+  className={`portal-card${selected ? " selected" : ""}`}
+  aria-pressed={selected}
+  onClick={onClick}
       style={
         project.status === "completed"             ? { borderColor: "#4ade8033" } :
         project.status === "cancelled"             ? { borderColor: "#6b728033", opacity: 0.7 } :
@@ -280,13 +281,13 @@ function Timeline({ project }) {
   );
 }
 
-function StatsRow({ project }) {
+function StatsRow({ project, projectCount }) {
   const timing = getProjectTiming(project.service);
   return (
     <div className="portal-stats">
       <div className="portal-stat">
-        <div className="portal-stat-val">1</div>
-        <div className="portal-stat-lbl">Active Project</div>
+        <div className="portal-stat-val">{projectCount}</div>
+        <div className="portal-stat-lbl">{projectCount === 1 ? "Project" : "Projects"}</div>
       </div>
       <div className="portal-stat-div" />
       <div className="portal-stat">
@@ -299,6 +300,63 @@ function StatsRow({ project }) {
         <div className="portal-stat-lbl">{timing.label}</div>
       </div>
     </div>
+  );
+}
+
+function MessagesPanel({ projects, selected, onSelect, messages, unreadCount, onOpenChat }) {
+  const activeProject = projects[selected];
+  const recentMessages = messages.slice(-4).reverse();
+
+  return (
+    <section className="portal-messages-view" aria-labelledby="portal-messages-title">
+      <div className="portal-messages-heading">
+        <div>
+          <div className="portal-section-label">Project conversations</div>
+          <h3 id="portal-messages-title">Messages</h3>
+          <p>Keep every project conversation in one place.</p>
+        </div>
+        {activeProject && (
+          <button type="button" className="btn btn-primary portal-open-chat" onClick={onOpenChat}>
+            Open conversation
+            {unreadCount > 0 && <span className="portal-unread-count">{unreadCount}</span>}
+          </button>
+        )}
+      </div>
+      <div className="portal-messages-layout">
+        <div className="portal-message-projects" role="group" aria-label="Choose a project conversation">
+          {projects.map((project, index) => (
+            <button key={project.id} type="button" className={`portal-message-project${index === selected ? " selected" : ""}`} aria-pressed={index === selected} onClick={() => onSelect(index)}>
+              <span className="portal-message-project-mark" aria-hidden="true">{project.service?.slice(0, 1) || "P"}</span>
+              <span className="portal-message-project-copy"><strong>{project.service}</strong><small>{project.id}</small></span>
+              {index === selected && <span className="portal-message-current" aria-label="Selected" />}
+            </button>
+          ))}
+        </div>
+        <div className="portal-message-preview" aria-live="polite">
+          {activeProject ? (
+            <>
+              <div className="portal-message-preview-head">
+                <div><small>CONVERSATION</small><strong>{activeProject.service}</strong></div>
+                <StatusBadge status={activeProject.status} />
+              </div>
+              {recentMessages.length ? (
+                <div className="portal-message-list">
+                  {recentMessages.map((message) => (
+                    <article key={message.id} className={`portal-message-preview-item${message.sender === "admin" ? " from-team" : " from-client"}`}>
+                      <div className="portal-message-meta"><strong>{message.sender === "admin" ? "T&R Labs" : message.senderName || "You"}</strong><time>{message.createdAt ? fmt(message.createdAt) : ""}</time></div>
+                      <p>{message.type === "text" ? message.content : message.type === "image" ? "Shared an image" : "Shared an attachment"}</p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="portal-message-empty"><span aria-hidden="true">↗</span><strong>Your conversation starts here</strong><p>Send a message to your project team and keep the next steps moving.</p></div>
+              )}
+              <button type="button" className="portal-message-compose" onClick={onOpenChat}>Open secure project chat <span aria-hidden="true">→</span></button>
+            </>
+          ) : <p>Select a project to view its messages.</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -459,6 +517,7 @@ export default function Portal() {
   const { session, logout } = useAuth();
   const navigate   = useNavigate();
   const location   = useLocation();
+  const portalView = new URLSearchParams(location.search).get("view") || "overview";
 
   const [projects,          setProjects         ] = useState([]);
   const [selected,          setSelected         ] = useState(0);
@@ -726,28 +785,23 @@ export default function Portal() {
       <div className="container">
 
         {/* ── Header ── */}
-        <div className="portal-header">
-          <div>
-            <div className="section-tag">// Client Portal</div>
+        <header className="portal-header">
+          <div className="portal-header-copy">
+            <div className="section-tag">CLIENT WORKSPACE <span aria-hidden="true">/</span> {portalView.toUpperCase()}</div>
             <h2 className="portal-greeting">
-              Welcome back, <span className="accent">{session.name.split(" ")[0]}</span>
+              Welcome back, <span className="accent">{session?.name?.split(" ")[0] || "there"}</span>
             </h2>
+            <p>Your projects, milestones, and conversations — all in one place.</p>
           </div>
           <div className="portal-header-right">
-            <span className="portal-status-pill"><span className="pulse-dot" />OPERATIONAL</span>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-              <Link className="back-link" style={{ fontSize: 11 }} to="/settings">Account settings</Link>
-              <button className="btn btn-ghost btn-sm" onClick={discordConnected ? handleDiscordDisconnect : handleDiscordConnect}>
-                {discordConnected ? "Disconnect Discord" : "Connect Discord"}
-              </button>
-              {discordConnected && discordUsername && <span style={{ color: "#4ade80", fontSize: 10 }}>Discord connected as {discordUsername}</span>}
-              <span style={{ color: "#8899aa", fontSize: 10, maxWidth: 240, textAlign: "right" }}>We only use this to open your private support chat. We can't see your messages or DMs.</span>
+            <span className="portal-status-pill"><span className="pulse-dot" />SECURE WORKSPACE</span>
+            {discordConnected && discordUsername && <span className="portal-discord-connected">Discord connected as {discordUsername}</span>}
+            <div className="portal-account-actions">
+              <Link className="portal-account-link" to="/settings">Account settings</Link>
+              <button className="portal-signout" onClick={() => { logout(); navigate("/login"); }}>Sign out</button>
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate("/login"); }}>
-              Sign Out
-            </button>
           </div>
-        </div>
+        </header>
 
         {discordNotice && <div style={{ marginBottom: 16, color: discordNotice.includes("connected") || discordNotice.includes("disconnected") ? "#4ade80" : "#ff6b6b", fontSize: 13, textAlign: "center" }}>{discordNotice}</div>}
 
@@ -775,8 +829,24 @@ export default function Portal() {
         ) : (
           <div className="portal-body">
 
-            <div className="portal-cards-label">
-              <div className="portal-section-label">// Active Projects ({projects.length})</div>
+            {portalView === "messages" ? (
+              <MessagesPanel
+                projects={projects}
+                selected={selected}
+                onSelect={setSelected}
+                messages={messages}
+                unreadCount={unreadCount}
+                onOpenChat={() => setShowChatModal(true)}
+              />
+            ) : (
+              <>
+            <div className="portal-view-heading">
+              <div>
+                <div className="portal-section-label">{portalView === "projects" ? "Your workspace" : "At a glance"}</div>
+                <h3>{portalView === "projects" ? "Your projects" : "Project overview"}</h3>
+                <p>{portalView === "projects" ? "Select an engagement to see its status and next steps." : "A clear view of the work in progress and what comes next."}</p>
+              </div>
+              <span className="portal-project-count">{projects.length} {projects.length === 1 ? "project" : "projects"}</span>
             </div>
 
             {/* Project cards */}
@@ -819,7 +889,7 @@ export default function Portal() {
                     <Timeline project={active} />
                   </div>
                   <div className="portal-detail-right">
-                    <StatsRow project={active} />
+                    <StatsRow project={active} projectCount={projects.length} />
                     <TrustBlock />
 
                     <div style={{ marginTop: 20, padding: "14px 16px", borderRadius: 8, border: "1px solid #38bdf844", background: "#38bdf811" }}>
@@ -998,6 +1068,8 @@ export default function Portal() {
                   </div>
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         )}

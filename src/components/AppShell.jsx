@@ -256,14 +256,17 @@ export default function AppShell({ children }) {
   }
 
   const isPortal = location.pathname === "/portal";
+  const portalView = new URLSearchParams(location.search).get("view") || "overview";
   const isHome = location.pathname === "/";
   const bottomTabs = isPortal ? PORTAL_TABS : (session ? TABS_LOGGED_IN : TABS);
   const resourceLinks = setterEnabled ? [...RESOURCE_LINKS, { to: "/setters", label: "Setters" }] : RESOURCE_LINKS;
   const mobileLinks = [...TABS, ...resourceLinks];
   const closeMobileMenu = () => setMobileMenuOpen(false);
-  const currentBottomPage = [...bottomTabs, ...resourceLinks].find((item) =>
-    item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
-  );
+  const currentBottomPage = isPortal
+    ? PORTAL_TABS.find((item) => (item.to.split("?view=")[1] || "overview") === portalView)
+    : [...bottomTabs, ...resourceLinks].find((item) =>
+      item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+    );
   const currentBottomIcon = currentBottomPage?.icon || (
     location.pathname.startsWith("/services") || location.pathname === "/streak-checker" ? Icon.grid :
       location.pathname.startsWith("/portal") || location.pathname === "/setters" ? Icon.portal :
@@ -280,9 +283,9 @@ export default function AppShell({ children }) {
           <Link to="/portal" className="portal-workspace-brand"><ChristmasBrandMark /><span><b>WORKSPACE</b><small>T&amp;R Labs</small></span></Link>
           <div className="portal-workspace-nav-label">Workspace</div>
           <nav className="portal-workspace-nav" aria-label="Workspace sections">
-            <NavLink to="/portal" end><span aria-hidden="true">⌂</span>Overview</NavLink>
-            <NavLink to="/portal?view=projects"><span aria-hidden="true">▦</span>Projects</NavLink>
-            <NavLink to="/portal?view=messages"><span aria-hidden="true">◌</span>Messages{totalUnread > 0 && <em>{totalUnread}</em>}</NavLink>
+            <Link to="/portal" aria-current={!location.search || location.search === "?view=overview" ? "page" : undefined} className={!location.search || location.search === "?view=overview" ? "active" : ""}><span aria-hidden="true">⌂</span>Overview</Link>
+            <Link to="/portal?view=projects" aria-current={location.search === "?view=projects" ? "page" : undefined} className={location.search === "?view=projects" ? "active" : ""}><span aria-hidden="true">▦</span>Projects</Link>
+            <Link to="/portal?view=messages" aria-current={location.search === "?view=messages" ? "page" : undefined} className={location.search === "?view=messages" ? "active" : ""}><span aria-hidden="true">◌</span>Messages{totalUnread > 0 && <em>{totalUnread}</em>}</Link>
             <NavLink to="/settings"><span aria-hidden="true">⚙</span>Settings</NavLink>
           </nav>
           <div className="portal-workspace-profile">
@@ -390,19 +393,22 @@ export default function AppShell({ children }) {
         >
           <span aria-hidden="true">{currentBottomIcon}</span>
         </button>
-        {bottomTabs.map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            end={t.end}
-            className={({ isActive }) =>
-              `bn-tab${isActive ? " active" : ""}${t.primary ? " primary" : ""}`
-            }
-          >
-            <span className="bn-ico" aria-hidden="true">{t.icon}</span>
-            <span className="bn-lbl">{t.label}</span>
-          </NavLink>
-        ))}
+        {bottomTabs.map((t) => {
+          const isPortalTab = isPortal && t.to.startsWith("/portal");
+          const targetView = t.to.split("?view=")[1] || "overview";
+          const isActive = isPortalTab && targetView === portalView;
+          const content = <><span className="bn-ico" aria-hidden="true">{t.icon}</span><span className="bn-lbl">{t.label}</span></>;
+
+          return isPortalTab ? (
+            <Link key={t.to} to={t.to} aria-current={isActive ? "page" : undefined} className={`bn-tab${isActive ? " active" : ""}${t.primary ? " primary" : ""}`}>
+              {content}
+            </Link>
+          ) : (
+            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive: active }) => `bn-tab${active ? " active" : ""}${t.primary ? " primary" : ""}`}>
+              {content}
+            </NavLink>
+          );
+        })}
       </nav>
 
       {/* ── Chat bubble (glass) — hidden on /portal ── */}
